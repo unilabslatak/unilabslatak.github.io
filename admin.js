@@ -80,7 +80,7 @@ function fillSubjectSelects() {
   $('#fSpec').innerHTML = '<option value="">جميع التخصصات</option>' + OV.specialties.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   const subs = OV.subjects.filter(s => s.semester_id === OV.settings.active_semester);
   const opts = subs.map(s => `<option value="${s.id}">${esc(s.name)} (السنة ${s.year})</option>`).join('');
-  $('#dSubj').innerHTML = opts; $('#rSubj').innerHTML = opts;
+  $('#dSubj').innerHTML = opts;
   $('#nSubj').innerHTML = '<option value="">كل الطلاب</option>' + opts;
 }
 $('#fSpec').onchange = renderSubjects; $('#fYear').onchange = renderSubjects;
@@ -256,17 +256,6 @@ async function distribute(apply) {
 $('#dPreview').onclick = () => distribute(false);
 $('#dApply').onclick = () => distribute(true);
 $('#dSubj').onchange = () => { $('#dOut').innerHTML = ''; $('#dApply').disabled = true; };
-
-$('#rLoad').onclick = async () => {
-  const id = Number($('#rSubj').value);
-  const r = await call('admin_repeaters', { p_subject: id });
-  $('#rOut').innerHTML = r.repeaters?.length ? '<ul class="list">' + r.repeaters.map(x => `<li><div class="grow"><b>${esc(x.name)}</b>
-    <span class="muted small">السنة ${x.year}</span></div><button class="danger sm" data-un="${x.id}">إزالة صفة المعيد</button></li>`).join('') + '</ul>'
-    : '<div class="empty">لا يوجد معيدون في هذه المادة.</div>';
-  $$('#rOut [data-un]').forEach(b => b.onclick = async () => {
-    const r2 = await call('admin_unset_repeat', { p_student: b.dataset.un, p_subject: id }); r2.ok ? $('#rLoad').click() : toast(r2.msg, 'err');
-  });
-};
 
 // ---------- الإعلانات ----------
 $('#nSend').onclick = async () => {
