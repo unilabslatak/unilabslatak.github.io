@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a7f79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الحضور">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>حجز الفئات والحضور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  .scanbtn { font-size: 1.2rem; padding: 18px; }
+  .scanbtn svg { width: 26px; height: 26px; }
+  #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; min-height: 260px; }
+  .result { text-align: center; padding: 10px 0; }
+  .result .icon { font-size: 3rem; line-height: 1; }
+  .subject { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+  .subject:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+  .subject-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .install-steps { padding-inline-start: 20px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div><h1>حجز الفئات والحضور</h1><p>الفئات العملية وتسجيل الحضور</p></div>
+    <div class="who" id="who" hidden></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="inapp" class="msg warn" hidden>
+    أنت فاتح الموقع من داخل تطبيق (متل تلغرام أو واتساب). افتحه بالمتصفح (⋮ ← فتح بالمتصفح) حتى يضل حسابك محفوظ وتشتغل الكاميرا.
+  </div>
+
+  <!-- ====== الدخول والتسجيل ====== -->
+  <section id="authView" hidden>
+    <div id="holdMsg" class="msg info" hidden>صوّرت الباركود. سجّل دخولك خلال دقيقتين وبينسجل حضورك بوقت التصوير.</div>
+    <div class="card">
+      <div class="tabs"><button id="tLogin" class="on">تسجيل الدخول</button><button id="tReg">حساب جديد</button></div>
+
+      <form id="loginForm" autocomplete="on">
+        <label>الاسم الثلاثي<input id="lName" autocomplete="name" required maxlength="100" placeholder="اسمك، اسم الأب، الكنية"></label>
+        <div id="lUniBox" hidden><label>الرقم الجامعي<input id="lUni" inputmode="numeric" maxlength="15"></label></div>
+        <label>كلمة السر<input id="lPass" type="password" autocomplete="current-password" required></label>
+        <div id="lMsg" class="msg err" hidden></div>
+        <button class="big" type="submit">دخول</button>
+        <p class="muted small">نسيت كلمة السر؟ راجع المشرف.</p>
+      </form>
+
+      <form id="regForm" hidden>
+        <label>الاسم الثلاثي<input id="rName" autocomplete="name" required maxlength="100" placeholder="اسمك، اسم الأب، الكنية"></label>
+        <div class="grid2">
+          <label>التخصص<select id="rSpec" required></select></label>
+          <label>السنة<select id="rYear" required>
+            <option value="1">الأولى</option><option value="2">الثانية</option><option value="3">الثالثة</option>
+            <option value="4">الرابعة</option><option value="5">الخامسة</option></select></label>
+        </div>
+        <div id="rUniBox" hidden>
+          <div class="msg info">في طالب مسجل بنفس الاسم. اكتب رقمك الجامعي لنميّزك.</div>
+          <label>الرقم الجامعي<input id="rUni" inputmode="numeric" maxlength="15"></label>
+        </div>
+        <label>كلمة السر (6 أحرف أو أكثر)<input id="rPass" type="password" autocomplete="new-password" required minlength="6"></label>
+        <div id="rMsg" class="msg err" hidden></div>
+        <button class="big" type="submit">إنشاء الحساب</button>
+        <p class="muted small">كل جوال إله حساب واحد. حسابك بيتأكد لما تحضر أول جلسة.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ====== حساب الطالب ====== -->
+  <section id="mainView" hidden>
+    <div id="installBox" class="card" hidden>
+      <h2>ثبّت التطبيق على جوالك</h2>
+      <p class="muted">حتى يضل حسابك محفوظ طول السنة ويفتح بسرعة.</p>
+      <button id="installBtn" hidden>تثبيت</button>
+      <ol id="iosSteps" class="install-steps" hidden>
+        <li>اضغط زر المشاركة <b>⬆︎</b> أسفل الشاشة</li>
+        <li>اختر <b>"إضافة إلى الشاشة الرئيسية"</b></li>
+        <li>افتح الموقع من الأيقونة الجديدة</li>
+      </ol>
+      <button class="ghost sm" id="installLater">لاحقاً</button>
+    </div>
+
+    <div id="pendingMsg" class="msg info" hidden>حسابك بانتظار التأكيد، وبيتأكد تلقائياً لما تحضر أول جلسة.</div>
+    <div id="announcements"></div>
+
+    <button class="big scanbtn" id="scanBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+      تسجيل حضور
+    </button>
+    <div style="height:14px"></div>
+
+    <div class="tabs"><button data-tab="subjects" class="on">موادي</button><button data-tab="attendance">حضوري</button><button data-tab="repeats">مواد بعيدها</button></div>
+
+    <div id="tab-subjects" class="card"><div id="subjects"><div class="empty"><span class="spin"></span></div></div></div>
+    <div id="tab-attendance" class="card" hidden><h2>سجل حضوري</h2><div id="attendance"></div></div>
+    <div id="tab-repeats" class="card" hidden>
+      <h2>مواد بعيدها</h2>
+      <p class="muted">إذا راسب بمادة أو عم تعيدها، أضفها هون. بتحضر أي فئة فيها بدون حجز.</p>
+      <div id="repeats"></div>
+      <div class="row" style="margin-top:10px"><select id="repeatSel"></select><button id="repeatAdd">إضافة</button></div>
+    </div>
+  </section>
+</main>
+
+<!-- الكاميرا -->
+<div class="modal" id="scanModal" hidden>
+  <div class="card">
+    <h2>صوّر الباركود الظاهر على الشاشة</h2>
+    <div id="reader"></div>
+    <div id="scanResult" class="result" hidden></div>
+    <div id="camErr" class="msg err" hidden></div>
+    <button class="ghost big" id="scanClose" style="margin-top:10px">إغلاق</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="common.js"></script>
+<script src="student.js"></script>
+</body>
+</html>

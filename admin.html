@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a7f79">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg">
+<title>لوحة المشرف</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap { max-width: 1150px; }
+  .subj { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .subj-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .checks label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; margin: 4px 0; }
+  .code { font: 700 2rem/1.2 Consolas, monospace; letter-spacing: 4px; text-align: center; direction: ltr; padding: 14px; background: var(--gold-soft); color: var(--gold); border-radius: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .stat b { display: block; font-size: 1.5rem; color: var(--pri); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div><h1>لوحة المشرف</h1><p id="semName">حجز الفئات والحضور</p></div>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="loginView" hidden>
+    <div class="card" style="max-width:420px;margin:30px auto">
+      <h2 id="loginTitle">دخول المشرف</h2>
+      <form id="loginForm">
+        <label>اسم المستخدم<input id="aUser" autocomplete="username" required></label>
+        <label>كلمة السر<input id="aPass" type="password" autocomplete="current-password" required></label>
+        <div id="aMsg" class="msg err" hidden></div>
+        <button class="big" type="submit" id="loginBtn">دخول</button>
+      </form>
+      <button class="ghost sm" id="setupLink" style="margin-top:10px">أول مرة؟ إنشاء حساب المشرف</button>
+    </div>
+  </section>
+
+  <section id="mainView" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="tabs">
+      <button data-tab="structure" class="on">المواد والفئات</button>
+      <button data-tab="students">الطلاب</button>
+      <button data-tab="distribute">التوزيع والمعيدين</button>
+      <button data-tab="announce">الإعلانات</button>
+      <button data-tab="audit">السجل</button>
+      <button data-tab="settings">الإعدادات</button>
+    </div>
+
+    <!-- المواد والفئات -->
+    <div id="tab-structure">
+      <div class="card">
+        <h2>الفصل والتخصصات</h2>
+        <div class="row"><div id="semInfo" class="muted"></div><button class="ghost" id="newSem">فصل جديد</button></div>
+        <h3>التخصصات</h3>
+        <div id="specs" class="row"></div>
+        <div class="row" style="margin-top:8px"><input id="specName" placeholder="اسم تخصص جديد"><button id="specAdd">إضافة</button></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0">المواد</h2><button id="subjAdd">مادة جديدة</button></div>
+        <div class="row" style="margin:10px 0">
+          <select id="fSpec"></select><select id="fYear"><option value="">كل السنوات</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+        </div>
+        <div id="subjects"></div>
+      </div>
+    </div>
+
+    <!-- الطلاب -->
+    <div id="tab-students" hidden>
+      <div class="card">
+        <div class="row">
+          <input id="sQ" placeholder="ابحث بالاسم أو الرقم الجامعي">
+          <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="sSus"> المشكوك فيهم بس</label>
+          <button class="ghost" id="sNew">حساب لطالب</button>
+        </div>
+        <p class="muted small">"مشكوك فيه": حسابه مو مؤكد، وصار في جلسة لفئته وما حضرها.</p>
+        <div id="students" class="tbl"></div>
+      </div>
+    </div>
+
+    <!-- التوزيع والمعيدين -->
+    <div id="tab-distribute" hidden>
+      <div class="card">
+        <h2>التوزيع التلقائي</h2>
+        <p class="muted">بيوزع طلاب تخصص وسنة المادة اللي ما حجزوا على المقاعد الفاضية (بدون المعيدين)، وما بيحطهم بفئة بتتعارض مع حجوزاتهم.</p>
+        <div class="row"><select id="dSubj"></select><button class="ghost" id="dPreview">معاينة</button><button id="dApply" disabled>تطبيق</button></div>
+        <div id="dOut"></div>
+      </div>
+      <div class="card"><h2>المعيدين</h2><div class="row"><select id="rSubj"></select><button class="ghost" id="rLoad">عرض</button></div><div id="rOut"></div></div>
+    </div>
+
+    <!-- الإعلانات -->
+    <div id="tab-announce" class="card" hidden>
+      <h2>الإعلانات</h2>
+      <label>لمين<select id="nSubj"></select></label>
+      <label>النص<textarea id="nBody" rows="3" placeholder="مثلاً: فئة 2 بمادة أسس الكهرباء هالأسبوع بالقاعة 5"></textarea></label>
+      <button id="nSend">نشر الإعلان</button>
+      <div id="nList" style="margin-top:14px"></div>
+    </div>
+
+    <div id="tab-audit" class="card" hidden><h2>سجل التعديلات</h2><div id="audit" class="tbl"></div></div>
+
+    <div id="tab-settings" class="card" hidden>
+      <h2>الإعدادات</h2>
+      <div class="grid2">
+        <label>الباركود بيتغير كل (ثانية)<input id="stQr" type="number" min="5" max="60"></label>
+        <label>حسابات جديدة لكل IP باليوم<input id="stIp" type="number" min="1" max="100"></label>
+      </div>
+      <label>المنطقة الزمنية<input id="stTz" dir="ltr"></label>
+      <button id="stSave">حفظ</button>
+      <h3>نسخة احتياطية</h3>
+      <p class="muted">ملف فيه كل البيانات (بدون كلمات السر).</p>
+      <button class="gold" id="exportBtn">تنزيل نسخة</button>
+    </div>
+  </section>
+</main>
+
+<!-- نافذة عامة -->
+<div class="modal" id="modal" hidden><div class="card" id="modalBody"></div></div>
+
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a7f79">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg">
+<title>صفحة الدكتور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap { max-width: 1200px; }
+  .session { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 820px) { .session { grid-template-columns: 1fr; } }
+  .qrbox { text-align: center; position: sticky; top: 10px; }
+  #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
+  #qr img, #qr canvas { width: min(340px, 80vw) !important; height: auto !important; }
+  .count { font: 700 2rem/1 "Reem Kufi", sans-serif; color: var(--pri); }
+  .tick { width: 26px; height: 26px; accent-color: var(--ok); flex: 0 0 auto; cursor: pointer; }
+  .st-present { background: color-mix(in srgb, var(--ok-soft) 60%, transparent); }
+  .st-pending { background: var(--info-soft); }
+  .st-rejected { opacity: .6; }
+  .fullqr { position: fixed; inset: 0; background: #fff; z-index: 60; display: grid; place-items: center; cursor: zoom-out; }
+  .fullqr #qrFull img, .fullqr #qrFull canvas { width: min(92vh, 92vw) !important; height: auto !important; }
+  .fullqr .cap { position: fixed; top: 14px; left: 0; right: 0; text-align: center; color: #333; font: 600 1.3rem "Reem Kufi", sans-serif; }
+  .timer { height: 4px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px auto 0; max-width: 340px; }
+  .timer i { display: block; height: 100%; background: var(--gold); transition: width linear; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div><h1>صفحة الدكتور</h1><p id="subTitle">اختر المادة</p></div>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- اختيار المادة -->
+  <section id="pickView">
+    <div class="card" id="savedBox" hidden><h2>موادي على هالجهاز</h2><div id="saved"></div></div>
+    <div class="card">
+      <h2>الدخول لمادة</h2>
+      <div class="grid2">
+        <label>التخصص<select id="pSpec"></select></label>
+        <label>السنة<select id="pYear"><option value="">الكل</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      </div>
+      <label>المادة<select id="pSubject"></select></label>
+      <form id="codeForm">
+        <label>رمز المادة<input id="pCode" placeholder="مثال: 4821-KMT" autocomplete="off" dir="ltr" style="text-align:center;letter-spacing:2px"></label>
+        <div id="pMsg" class="msg err" hidden></div>
+        <button class="big" type="submit">دخول</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- المادة -->
+  <section id="subjectView" hidden>
+    <div class="tabs"><button data-tab="groups" class="on">جلسة جديدة</button><button data-tab="past">الجلسات السابقة</button><button data-tab="report">التقرير</button></div>
+    <div id="tab-groups" class="card"><h2>اختر الفئة</h2><div id="groups"></div></div>
+    <div id="tab-past" class="card" hidden><h2>الجلسات السابقة</h2><div id="past"></div></div>
+    <div id="tab-report" class="card" hidden>
+      <div class="row"><h2 style="margin:0">التقرير</h2><button class="gold" id="xlsBtn">تنزيل Excel</button></div>
+      <div id="report" class="tbl"></div>
+    </div>
+  </section>
+
+  <!-- الجلسة -->
+  <section id="sessionView" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <button class="ghost" id="backBtn" style="flex:0 0 auto">← رجوع</button>
+      <div><b id="sessTitle"></b><div class="muted small" id="sessSub"></div></div>
+    </div>
+    <div class="session">
+      <div class="card qrbox">
+        <div id="qrWrap">
+          <div id="qr"></div>
+          <div class="timer"><i id="timerBar"></i></div>
+          <p class="muted small">الباركود بيتغير كل 10 ثواني</p>
+          <div class="row" style="justify-content:center">
+            <button id="fullBtn">ملء الشاشة</button>
+            <button class="ghost" id="exitBtn">تصوير الخروج</button>
+          </div>
+        </div>
+        <div id="closedMsg" class="msg info" hidden>الجلسة مسكّرة. بتقدر تعدّل الحضور يدوياً.</div>
+        <div style="margin-top:14px"><span class="count" id="cPresent">0</span> <span class="muted">من</span> <b id="cTotal">0</b> <span class="muted">حاضر</span></div>
+        <button class="danger" id="closeBtn" style="margin-top:12px">إنهاء الجلسة</button>
+      </div>
+      <div>
+        <div class="card" id="pendingCard" hidden><h2>من فئة ثانية: بانتظار قرارك</h2><ul class="list" id="pending"></ul></div>
+        <div class="card">
+          <h2>طلاب الجلسة</h2>
+          <ul class="list" id="roster"></ul>
+        </div>
+        <div class="card">
+          <h2>إضافة طالب من فئة ثانية أو معيد</h2>
+          <input id="searchQ" placeholder="ابحث بالاسم أو الرقم الجامعي">
+          <ul class="list" id="searchRes"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="fullqr" id="fullQr" hidden><div class="cap" id="fullCap"></div><div id="qrFull"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="common.js"></script>
+<script src="doctor.js"></script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+// صفحة الطالب
+const DEVICE = deviceId();
+let TOKEN = store.get('stu_token');
+let CAT = null, ME = null, HOLD = null, pollTimer = null, installEvent = null;
+
+if (inAppBrowser()) $('#inapp').hidden = false;
+
+// ---------- الباركود من رابط (إذا صوّره بكاميرا الجوال العادية) ----------
+function payloadFrom(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/[#&?]s=([^&#\s]+)/);
+  return m ? decodeURIComponent(m[1]) : t;
+}
+
+// ---------- الدخول والتسجيل ----------
+function authTab(which) {
+  $('#tLogin').classList.toggle('on', which === 'login'); $('#tReg').classList.toggle('on', which === 'reg');
+  $('#loginForm').hidden = which !== 'login'; $('#regForm').hidden = which !== 'reg';
+}
+$('#tLogin').onclick = () => authTab('login');
+$('#tReg').onclick = () => authTab('reg');
+const showErr = (el, r) => { $(el).hidden = false; $(el).textContent = r.msg || 'صار خطأ.'; };
+
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault(); $('#lMsg').hidden = true;
+  const r = await busy(e.submitter, () => rpc('student_login', {
+    p_name: $('#lName').value, p_password: $('#lPass').value, p_device: DEVICE, p_uni_id: $('#lUni').value || null }));
+  if (r.error === 'need_uni_id') { $('#lUniBox').hidden = false; $('#lUni').focus(); return showErr('#lMsg', r); }
+  if (!r.ok) return showErr('#lMsg', r);
+  await signedIn(r.token);
+};
+
+$('#regForm').onsubmit = async e => {
+  e.preventDefault(); $('#rMsg').hidden = true;
+  const r = await busy(e.submitter, () => rpc('student_register', {
+    p_name: $('#rName').value, p_password: $('#rPass').value, p_specialty: Number($('#rSpec').value),
+    p_year: Number($('#rYear').value), p_device: DEVICE, p_uni_id: $('#rUni').value || null }));
+  if (r.error === 'need_uni_id') { $('#rUniBox').hidden = false; $('#rUni').focus(); return; }
+  if (!r.ok) return showErr('#rMsg', r);
+  toast('تم إنشاء حسابك', 'ok');
+  await signedIn(r.token);
+};
+
+async function signedIn(token) {
+  TOKEN = token; store.set('stu_token', token);
+  if (HOLD) {   // كان صوّر قبل ما يدخل
+    const r = await rpc('claim_hold', { p_token: TOKEN, p_hold: HOLD, p_device: DEVICE });
+    HOLD = null; sessionStorage.removeItem('hold');
+    $('#holdMsg').hidden = true;
+    openScanResult(r);
+  }
+  await loadMe();
+}
+
+function logout() {
+  rpc('student_logout', { p_token: TOKEN });
+  TOKEN = null; store.del('stu_token'); ME = null;
+  showAuth();
+}
+
+function showAuth() {
+  $('#mainView').hidden = true; $('#authView').hidden = false; $('#who').hidden = true;
+  if (pollTimer) clearInterval(pollTimer);
+}
+
+// ---------- حساب الطالب ----------
+async function loadMe() {
+  const r = await rpc('student_me', { p_token: TOKEN });
+  if (!r.ok) {
+    if (r.error === 'auth') { store.del('stu_token'); TOKEN = null; showAuth(); }
+    else toast(r.msg, 'err');
+    return;
+  }
+  ME = r;
+  $('#authView').hidden = true; $('#mainView').hidden = false;
+  $('#who').hidden = false;
+  $('#who').innerHTML = `<div>${esc(ME.student.name)}</div><button class="sm" id="logoutBtn">خروج</button>`;
+  $('#logoutBtn').onclick = () => { if (confirm('تطلع من حسابك على هالجوال؟')) logout(); };
+  $('#pendingMsg').hidden = ME.student.status !== 'pending';
+  $('#announcements').innerHTML = ME.announcements.slice(0, 3).map(a =>
+    `<div class="msg info"><b>إعلان${a.subject_id ? ' (' + esc(subjectName(a.subject_id)) + ')' : ''}:</b> ${esc(a.body)}</div>`).join('');
+  renderSubjects(); renderAttendance(); renderRepeats(); maybeInstall();
+}
+
+function subjectName(id) { return (CAT?.subjects.find(s => s.id === id) || {}).name || ''; }
+
+async function loadCatalog() {
+  const r = await rpc('catalog');
+  if (r.specialties) {
+    CAT = r;
+    $('#rSpec').innerHTML = '<option value="">اختر</option>' + CAT.specialties.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  }
+}
+
+function mySubjects() {
+  if (!CAT || !ME) return [];
+  const st = ME.student;
+  return CAT.subjects.filter(s => s.specialties.includes(st.specialty_id) && s.study_year === st.year);
+}
+
+const STATE_TXT = { not_yet: 'الحجز لم يفتح بعد', open: 'الحجز مفتوح', closed: 'الحجز مسكّر', locked: 'المادة مثبتة' };
+
+function renderSubjects() {
+  const box = $('#subjects');
+  const subs = mySubjects();
+  if (!subs.length) { box.innerHTML = '<div class="empty">ما في مواد لتخصصك وسنتك بهالفصل لسا.</div>'; return; }
+  box.innerHTML = '';
+  for (const s of subs) {
+    const b = ME.bookings.find(x => x.subject_id === s.id);
+    const rep = ME.repeats.find(x => x.subject_id === s.id);
+    const el = h(`<div class="subject"><div class="subject-head"><h3 style="margin:0">${esc(s.name)}</h3>
+      <span class="badge ${s.state === 'open' ? 'ok' : s.state === 'locked' ? 'info' : 'warn'}">${STATE_TXT[s.state]}</span></div></div>`);
+    if (s.state === 'not_yet' && s.booking_open_at) el.appendChild(h(`<p class="muted">بيفتح ${esc(fmtDate(s.booking_open_at))} الساعة ${esc(fmtTime(s.booking_open_at))}</p>`));
+    if (s.state === 'open' && s.booking_close_at) el.appendChild(h(`<p class="muted">بيتسكر ${esc(fmtDate(s.booking_close_at))} الساعة ${esc(fmtTime(s.booking_close_at))}</p>`));
+
+    if (rep) {
+      el.appendChild(h('<div class="msg info">أنت مسجل معيد بهالمادة: بتحضر أي فئة بدون حجز.</div>'));
+    } else if (s.state === 'locked' || s.state === 'closed') {
+      el.appendChild(b ? h(`<div class="msg ok"><b>فئتك: ${esc(b.label)}</b><br>${groupWhen(b)}</div>`)
+                       : h('<div class="msg warn">ما عندك فئة بهالمادة. راجع المشرف.</div>'));
+    } else {
+      if (b) el.appendChild(h(`<div class="msg ok">حاجز <b>${esc(b.label)}</b>. بتقدر تبدّل لحد ما يتسكر الحجز.</div>`));
+      if (s.soft_cap && s.groups.some(g => g.limit < g.capacity))
+        el.appendChild(h(`<p class="muted small">كل فئة بتقفل عند ${s.soft_cap}، والمقاعد الزيادة بتنفتح لما ${s.unlock_count} فئات ثانية توصل ${s.unlock_at}.</p>`));
+      const grid = h('<div class="slots"></div>');
+      for (const g of s.groups) {
+        const left = g.limit - g.taken, full = left <= 0, mine = b && b.group_id === g.id;
+        const btn = h(`<button class="slot ${mine ? 'mine' : ''} ${full ? 'full' : left <= 3 ? 'low' : ''}" ${(s.state !== 'open' || (full && !mine)) ? 'disabled' : ''}>
+          <b>${esc(g.label)}</b><span class="muted small">${groupWhen(g)}</span>
+          <div class="bar"><i style="width:${Math.min(100, Math.round(g.taken / g.limit * 100))}%"></i></div>
+          <span class="small">${mine ? '✓ فئتك' : full ? 'ممتلئة' : 'متبقي ' + left}</span></button>`);
+        if (!mine) btn.onclick = () => book(s, g, b);
+        grid.appendChild(btn);
+      }
+      el.appendChild(grid);
+      if (b && s.state === 'open') {
+        const c = h('<button class="danger sm" style="margin-top:8px">إلغاء الحجز</button>');
+        c.onclick = async () => {
+          if (!confirm('تلغي حجزك بهالمادة؟')) return;
+          const r = await rpc('cancel_booking', { p_token: TOKEN, p_subject: s.id });
+          r.ok ? toast('انلغى الحجز') : toast(r.msg, 'err'); refresh();
+        };
+        el.appendChild(c);
+      }
+    }
+    box.appendChild(el);
+  }
+}
+
+async function book(s, g, old) {
+  const q = old ? `تبدّل من ${old.label} إلى ${g.label}؟` : `تحجز ${g.label} بمادة ${s.name}؟`;
+  if (!confirm(q + '\n' + WEEKDAYS[g.weekday] + ' ' + g.start + ' - ' + g.end)) return;
+  const r = await rpc('book', { p_token: TOKEN, p_group: g.id });
+  if (r.ok) toast(r.swapped ? 'تم التبديل' : 'تم الحجز', 'ok'); else toast(r.msg, 'err');
+  refresh();
+}
+
+async function refresh() { await loadCatalog(); await loadMe(); }
+
+function renderAttendance() {
+  const a = ME.attendance;
+  if (!a.length) { $('#attendance').innerHTML = '<div class="empty">ما في حضور مسجل لسا.</div>'; return; }
+  const ST = { present: ['حاضر', 'ok'], pending: ['بانتظار الدكتور', 'warn'], rejected: ['مرفوض', 'bad'] };
+  $('#attendance').innerHTML = '<ul class="list">' + a.map(x => `<li><div class="grow"><b>${esc(x.subject)}</b>
+    <div class="muted small">${esc(fmtDate(x.date))} • ${esc(x.group)} • ${x.method === 'scan' ? 'بالتصوير ' + esc(fmtTime(x.at)) : 'سجّله الدكتور'}
+    ${x.kind === 'other_group' ? ' • فئة ثانية' : x.kind === 'repeat' ? ' • معيد' : ''}</div></div>
+    <span class="badge ${ST[x.status][1]}">${ST[x.status][0]}</span></li>`).join('') + '</ul>';
+}
+
+function renderRepeats() {
+  const st = ME.student;
+  $('#repeats').innerHTML = ME.repeats.length ? '<ul class="list">' + ME.repeats.map(r =>
+    `<li><div class="grow">${esc(r.subject)}</div><button class="danger sm" data-rm="${r.subject_id}">إزالة</button></li>`).join('') + '</ul>'
+    : '<div class="empty">ما عندك مواد معادة.</div>';
+  $$('#repeats [data-rm]').forEach(b => b.onclick = async () => {
+    const r = await rpc('set_repeat', { p_token: TOKEN, p_subject: Number(b.dataset.rm), p_on: false });
+    r.ok ? refresh() : toast(r.msg, 'err');
+  });
+  const options = (CAT?.subjects || []).filter(s => s.specialties.includes(st.specialty_id)
+    && !ME.repeats.some(r => r.subject_id === s.id) && !ME.bookings.some(b => b.subject_id === s.id));
+  $('#repeatSel').innerHTML = '<option value="">اختر المادة</option>' +
+    options.map(s => `<option value="${s.id}">${esc(s.name)} (سنة ${s.study_year})</option>`).join('');
+}
+$('#repeatAdd').onclick = async () => {
+  const id = Number($('#repeatSel').value); if (!id) return;
+  const r = await rpc('set_repeat', { p_token: TOKEN, p_subject: id, p_on: true });
+  r.ok ? (toast('انضافت المادة', 'ok'), refresh()) : toast(r.msg, 'err');
+};
+
+$$('.tabs [data-tab]').forEach(b => b.onclick = () => {
+  $$('.tabs [data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  ['subjects', 'attendance', 'repeats'].forEach(t => $('#tab-' + t).hidden = t !== b.dataset.tab);
+});
+
+// ---------- التثبيت كتطبيق ----------
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; maybeInstall(); });
+function maybeInstall() {
+  if (isStandalone() || store.get('install_later') === '1' || !ME) return;
+  if (isIOS()) { $('#installBox').hidden = false; $('#iosSteps').hidden = false; }
+  else if (installEvent) { $('#installBox').hidden = false; $('#installBtn').hidden = false; }
+}
+$('#installBtn').onclick = async () => { installEvent.prompt(); await installEvent.userChoice; $('#installBox').hidden = true; };
+$('#installLater').onclick = () => { store.set('install_later', '1'); $('#installBox').hidden = true; };
+
+// ---------- التصوير ----------
+let scanner = null, scanning = false;
+$('#scanBtn').onclick = openScanner;
+$('#scanClose').onclick = closeScanner;
+
+async function openScanner() {
+  $('#scanModal').hidden = false; $('#scanResult').hidden = true; $('#camErr').hidden = true; $('#reader').hidden = false;
+  if (!window.Html5Qrcode) { camError('ما قدرنا نحمّل قارئ الباركود. تأكد من النت.'); return; }
+  scanner = scanner || new Html5Qrcode('reader');
+  scanning = false;
+  try {
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, onDecoded, () => {});
+  } catch (e) {
+    camError('ما قدرنا نفتح الكاميرا. اسمح للموقع باستخدام الكاميرا من إعدادات المتصفح، وحاول مرة ثانية.');
+  }
+}
+function camError(t) { $('#camErr').hidden = false; $('#camErr').textContent = t; }
+async function closeScanner() {
+  try { if (scanner?.isScanning) await scanner.stop(); } catch (e) {}
+  $('#scanModal').hidden = true;
+}
+async function onDecoded(text) {
+  if (scanning) return; scanning = true;
+  try { await scanner.stop(); } catch (e) {}
+  $('#reader').hidden = true;
+  showResult('<span class="spin"></span>', '');
+  const r = await rpc('scan', { p_token: TOKEN, p_payload: payloadFrom(text), p_device: DEVICE });
+  openScanResult(r);
+  if (r.ok) loadMe();
+}
+function showResult(icon, html) {
+  $('#scanResult').hidden = false; $('#scanResult').innerHTML = `<div class="icon">${icon}</div>${html}`;
+}
+function openScanResult(r) {
+  $('#scanModal').hidden = false; $('#reader').hidden = true;
+  if (r.ok && r.status === 'present') showResult('✅', `<h2 style="color:var(--ok)">${esc(r.msg)}</h2>`);
+  else if (r.ok && r.status === 'pending') showResult('⏳', `<h2 style="color:var(--warn)">${esc(r.msg)}</h2>`);
+  else {
+    showResult('⚠️', `<p class="msg err">${esc(r.msg || 'ما زبط.')}</p><button id="again">صوّر مرة ثانية</button>`);
+    $('#again').onclick = openScanner;
+  }
+}
+
+// ---------- البداية ----------
+(async function init() {
+  await loadCatalog();
+  const fromLink = location.hash.startsWith('#s=') ? payloadFrom(location.hash) : null;
+  if (fromLink) history.replaceState(null, '', location.pathname);
+  HOLD = sessionStorage.getItem('hold');
+
+  if (!TOKEN) {
+    showAuth();
+    if (fromLink) {   // صوّر بكاميرا الجوال وهو مو داخل
+      const r = await rpc('scan', { p_token: null, p_payload: fromLink, p_device: DEVICE });
+      if (r.hold_id) { HOLD = r.hold_id; sessionStorage.setItem('hold', HOLD); $('#holdMsg').hidden = false; }
+      else toast(r.msg, 'err');
+    }
+    return;
+  }
+  await loadMe();
+  if (fromLink && TOKEN) {
+    const r = await rpc('scan', { p_token: TOKEN, p_payload: fromLink, p_device: DEVICE });
+    openScanResult(r); if (r.ok) loadMe();
+  }
+  // العدادات بتتحدث كل 5 ثواني إذا في مادة حجزها مفتوح
+  pollTimer = setInterval(async () => {
+    if (document.hidden || !ME || $('#tab-subjects').hidden) return;
+    if (!mySubjects().some(s => s.state === 'open')) return;
+    await loadCatalog(); renderSubjects();
+  }, 5000);
+})();
