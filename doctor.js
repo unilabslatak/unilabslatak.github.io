@@ -81,27 +81,9 @@ function renderPast() {
 
 $$('.tabs [data-tab]').forEach(b => b.onclick = () => {
   $$('.tabs [data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  ['groups', 'past', 'report', 'repeaters'].forEach(t => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  ['groups', 'past', 'report'].forEach(t => $('#tab-' + t).hidden = t !== b.dataset.tab);
   if (b.dataset.tab === 'report') loadReport();
-  if (b.dataset.tab === 'repeaters') loadRepeaters();
 });
-
-async function loadRepeaters() {
-  $('#repeaters').innerHTML = '<span class="spin"></span>';
-  const r = await rpc('subject_repeaters', { p_token: TOKEN, p_subject: DATA.subject.id });
-  if (!r.ok) { $('#repeaters').innerHTML = `<div class="msg err">${esc(r.msg)}</div>`; return; }
-  $('#repeaters').innerHTML = r.repeaters.length ? '<ul class="list">' + r.repeaters.map(x => `<li><div class="grow"><b>${esc(x.name)}</b>
-    ${x.uni_id ? ` <span class="muted small">${esc(x.uni_id)}</span>` : ''}
-    <div class="muted small">السنة ${x.year} • الجلسات التي حضرها: ${x.attended}</div></div>
-    <button class="danger sm" data-un="${x.id}">إزالة صفة المعيد</button></li>`).join('') + '</ul>'
-    : '<div class="empty">لا يوجد طلاب معيدون في هذه المادة.</div>';
-  $$('#repeaters [data-un]').forEach(b => b.onclick = async () => {
-    const name = r.repeaters.find(x => x.id === b.dataset.un)?.name || '';
-    if (!confirm(`إزالة صفة المعيد عن "${name}"؟ لن يتمكن بعدها من الحضور دون حجز.`)) return;
-    const r2 = await rpc('subject_unset_repeat', { p_token: TOKEN, p_student: b.dataset.un, p_subject: DATA.subject.id });
-    r2.ok ? (toast('تمت الإزالة', 'ok'), loadRepeaters()) : toast(r2.msg, 'err');
-  });
-}
 
 // ---------- الجلسة ----------
 async function startSession(groupId) {
