@@ -41,9 +41,9 @@
 <main class="wrap">
   <!-- اختيار المادة -->
   <section id="pickView">
-    <div class="card" id="savedBox" hidden><h2>موادي على هالجهاز</h2><div id="saved"></div></div>
+    <div class="card" id="savedBox" hidden><h2>موادي على هذا الجهاز</h2><div id="saved"></div></div>
     <div class="card">
-      <h2>الدخول لمادة</h2>
+      <h2>الدخول إلى مادة</h2>
       <div class="grid2">
         <label>التخصص<select id="pSpec"></select></label>
         <label>السنة<select id="pYear"><option value="">الكل</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
@@ -79,24 +79,24 @@
         <div id="qrWrap">
           <div id="qr"></div>
           <div class="timer"><i id="timerBar"></i></div>
-          <p class="muted small">الباركود بيتغير كل 10 ثواني</p>
+          <p class="muted small">يتغيّر الباركود كل 10 ثوانٍ</p>
           <div class="row" style="justify-content:center">
             <button id="fullBtn">ملء الشاشة</button>
-            <button class="ghost" id="exitBtn">تصوير الخروج</button>
+            <button class="ghost" id="exitBtn">تسجيل الانصراف</button>
           </div>
         </div>
-        <div id="closedMsg" class="msg info" hidden>الجلسة مسكّرة. بتقدر تعدّل الحضور يدوياً.</div>
+        <div id="closedMsg" class="msg info" hidden>الجلسة مغلقة. يمكنك تعديل الحضور يدوياً.</div>
         <div style="margin-top:14px"><span class="count" id="cPresent">0</span> <span class="muted">من</span> <b id="cTotal">0</b> <span class="muted">حاضر</span></div>
         <button class="danger" id="closeBtn" style="margin-top:12px">إنهاء الجلسة</button>
       </div>
       <div>
-        <div class="card" id="pendingCard" hidden><h2>من فئة ثانية: بانتظار قرارك</h2><ul class="list" id="pending"></ul></div>
+        <div class="card" id="pendingCard" hidden><h2>طلاب من فئات أخرى بانتظار قرارك</h2><ul class="list" id="pending"></ul></div>
         <div class="card">
           <h2>طلاب الجلسة</h2>
           <ul class="list" id="roster"></ul>
         </div>
         <div class="card">
-          <h2>إضافة طالب من فئة ثانية أو معيد</h2>
+          <h2>إضافة طالب من فئة أخرى أو طالب معيد</h2>
           <input id="searchQ" placeholder="ابحث بالاسم أو الرقم الجامعي">
           <ul class="list" id="searchRes"></ul>
         </div>

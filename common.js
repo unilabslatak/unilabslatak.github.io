@@ -16,10 +16,10 @@ async function rpc(name, args = {}) {
   try {
     const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(args) });
     const data = await r.json();
-    if (!r.ok && !('ok' in data)) return { ok: false, error: 'server', msg: 'صار خطأ بالسيرفر. حاول مرة ثانية.' };
+    if (!r.ok && !('ok' in data)) return { ok: false, error: 'server', msg: 'حدث خطأ في الخادم. يُرجى المحاولة مجدداً.' };
     return data;
   } catch (e) {
-    return { ok: false, error: 'network', msg: 'ما في اتصال بالإنترنت. تأكد من النت وحاول مرة ثانية.' };
+    return { ok: false, error: 'network', msg: 'لا يوجد اتصال بالإنترنت. يُرجى التحقق من الاتصال والمحاولة مجدداً.' };
   }
 }
 

@@ -37,11 +37,11 @@
       <h2 id="loginTitle">دخول المشرف</h2>
       <form id="loginForm">
         <label>اسم المستخدم<input id="aUser" autocomplete="username" required></label>
-        <label>كلمة السر<input id="aPass" type="password" autocomplete="current-password" required></label>
+        <label>كلمة المرور<input id="aPass" type="password" autocomplete="current-password" required></label>
         <div id="aMsg" class="msg err" hidden></div>
         <button class="big" type="submit" id="loginBtn">دخول</button>
       </form>
-      <button class="ghost sm" id="setupLink" style="margin-top:10px">أول مرة؟ إنشاء حساب المشرف</button>
+      <button class="ghost sm" id="setupLink" style="margin-top:10px">أول استخدام؟ إنشاء حساب المشرف</button>
     </div>
   </section>
 
@@ -50,7 +50,7 @@
     <div class="tabs">
       <button data-tab="structure" class="on">المواد والفئات</button>
       <button data-tab="students">الطلاب</button>
-      <button data-tab="distribute">التوزيع والمعيدين</button>
+      <button data-tab="distribute">التوزيع والمعيدون</button>
       <button data-tab="announce">الإعلانات</button>
       <button data-tab="audit">السجل</button>
       <button data-tab="settings">الإعدادات</button>
@@ -68,7 +68,7 @@
       <div class="card">
         <div class="row"><h2 style="margin:0">المواد</h2><button id="subjAdd">مادة جديدة</button></div>
         <div class="row" style="margin:10px 0">
-          <select id="fSpec"></select><select id="fYear"><option value="">كل السنوات</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          <select id="fSpec"></select><select id="fYear"><option value="">جميع السنوات</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
         </div>
         <div id="subjects"></div>
       </div>
@@ -79,30 +79,30 @@
       <div class="card">
         <div class="row">
           <input id="sQ" placeholder="ابحث بالاسم أو الرقم الجامعي">
-          <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="sSus"> المشكوك فيهم بس</label>
-          <button class="ghost" id="sNew">حساب لطالب</button>
+          <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="sSus"> المشتبه بهم فقط</label>
+          <button class="ghost" id="sNew">إنشاء حساب لطالب</button>
         </div>
-        <p class="muted small">"مشكوك فيه": حسابه مو مؤكد، وصار في جلسة لفئته وما حضرها.</p>
+        <p class="muted small">"مشتبه به": طالب حسابه غير مؤكد، وعُقدت جلسة لفئته ولم يحضرها.</p>
         <div id="students" class="tbl"></div>
       </div>
     </div>
 
-    <!-- التوزيع والمعيدين -->
+    <!-- التوزيع والمعيدون -->
     <div id="tab-distribute" hidden>
       <div class="card">
         <h2>التوزيع التلقائي</h2>
-        <p class="muted">بيوزع طلاب تخصص وسنة المادة اللي ما حجزوا على المقاعد الفاضية (بدون المعيدين)، وما بيحطهم بفئة بتتعارض مع حجوزاتهم.</p>
+        <p class="muted">يوزّع طلاب تخصص المادة وسنتها ممن لم يحجزوا على المقاعد الشاغرة (باستثناء المعيدين)، دون وضع أي طالب في فئة تتعارض مع حجوزاته.</p>
         <div class="row"><select id="dSubj"></select><button class="ghost" id="dPreview">معاينة</button><button id="dApply" disabled>تطبيق</button></div>
         <div id="dOut"></div>
       </div>
-      <div class="card"><h2>المعيدين</h2><div class="row"><select id="rSubj"></select><button class="ghost" id="rLoad">عرض</button></div><div id="rOut"></div></div>
+      <div class="card"><h2>المعيدون</h2><div class="row"><select id="rSubj"></select><button class="ghost" id="rLoad">عرض</button></div><div id="rOut"></div></div>
     </div>
 
     <!-- الإعلانات -->
     <div id="tab-announce" class="card" hidden>
       <h2>الإعلانات</h2>
-      <label>لمين<select id="nSubj"></select></label>
-      <label>النص<textarea id="nBody" rows="3" placeholder="مثلاً: فئة 2 بمادة أسس الكهرباء هالأسبوع بالقاعة 5"></textarea></label>
+      <label>موجّه إلى<select id="nSubj"></select></label>
+      <label>النص<textarea id="nBody" rows="3" placeholder="مثال: الفئة 2 من مادة أسس الكهرباء هذا الأسبوع في القاعة 5"></textarea></label>
       <button id="nSend">نشر الإعلان</button>
       <div id="nList" style="margin-top:14px"></div>
     </div>
@@ -112,13 +112,13 @@
     <div id="tab-settings" class="card" hidden>
       <h2>الإعدادات</h2>
       <div class="grid2">
-        <label>الباركود بيتغير كل (ثانية)<input id="stQr" type="number" min="5" max="60"></label>
-        <label>حسابات جديدة لكل IP باليوم<input id="stIp" type="number" min="1" max="100"></label>
+        <label>مدة تغيّر الباركود (بالثواني)<input id="stQr" type="number" min="5" max="60"></label>
+        <label>الحد اليومي للحسابات الجديدة لكل IP<input id="stIp" type="number" min="1" max="100"></label>
       </div>
       <label>المنطقة الزمنية<input id="stTz" dir="ltr"></label>
       <button id="stSave">حفظ</button>
       <h3>نسخة احتياطية</h3>
-      <p class="muted">ملف فيه كل البيانات (بدون كلمات السر).</p>
+      <p class="muted">ملف يحتوي على جميع البيانات (باستثناء كلمات المرور).</p>
       <button class="gold" id="exportBtn">تنزيل نسخة</button>
     </div>
   </section>

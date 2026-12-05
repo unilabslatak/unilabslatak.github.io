@@ -6,26 +6,26 @@ const saved = () => store.json('doc_subjects', {});   // {subjectId: {token, nam
 // ---------- اختيار المادة ----------
 async function init() {
   CAT = await rpc('catalog');
-  if (!CAT.subjects) { toast(CAT.msg || 'ما في اتصال', 'err'); return; }
+  if (!CAT.subjects) { toast(CAT.msg || 'لا يوجد اتصال', 'err'); return; }
   $('#pSpec').innerHTML = '<option value="">الكل</option>' + CAT.specialties.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   fillSubjects();
   renderSaved();
-  if (ADMIN) $('#who').innerHTML = '<span class="badge gold">دخول كمشرف</span>';
+  if (ADMIN) $('#who').innerHTML = '<span class="badge gold">دخول بصفة مشرف</span>';
   const q = new URLSearchParams(location.search).get('subject');
   if (q && (ADMIN || saved()[q])) openSubject(Number(q));
 }
 function fillSubjects() {
   const sp = Number($('#pSpec').value) || null, yr = Number($('#pYear').value) || null;
   const list = CAT.subjects.filter(s => (!sp || s.specialties.includes(sp)) && (!yr || s.study_year === yr));
-  $('#pSubject').innerHTML = list.map(s => `<option value="${s.id}">${esc(s.name)} (سنة ${s.study_year})</option>`).join('')
-    || '<option value="">ما في مواد</option>';
+  $('#pSubject').innerHTML = list.map(s => `<option value="${s.id}">${esc(s.name)} (السنة ${s.study_year})</option>`).join('')
+    || '<option value="">لا توجد مواد</option>';
 }
 $('#pSpec').onchange = fillSubjects; $('#pYear').onchange = fillSubjects;
 
 function renderSaved() {
   const m = saved(), ids = Object.keys(m);
   $('#savedBox').hidden = !ids.length && !ADMIN;
-  if (ADMIN && !ids.length) { $('#saved').innerHTML = '<p class="muted">كمشرف، اختر أي مادة واضغط دخول بدون رمز.</p>'; return; }
+  if (ADMIN && !ids.length) { $('#saved').innerHTML = '<p class="muted">بصفتك مشرفاً، اختر أي مادة واضغط «دخول» دون رمز.</p>'; return; }
   $('#saved').innerHTML = '<ul class="list">' + ids.map(id => `<li><div class="grow">${esc(m[id].name)}</div>
     <button class="sm" data-open="${id}">فتح</button><button class="ghost sm" data-forget="${id}">إزالة</button></li>`).join('') + '</ul>';
   $$('#saved [data-open]').forEach(b => b.onclick = () => openSubject(Number(b.dataset.open)));
@@ -49,12 +49,12 @@ async function openSubject(id) {
   const r = await rpc('doctor_subject', { p_token: TOKEN, p_subject: id });
   if (!r.ok) {   // الرمز تغيّر
     const m = saved(); delete m[id]; store.set('doc_subjects', JSON.stringify(m)); renderSaved();
-    toast('رمز المادة تغيّر. اكتب الرمز الجديد.', 'err'); showView('pick'); return;
+    toast('تغيّر رمز المادة. يُرجى إدخال الرمز الجديد.', 'err'); showView('pick'); return;
   }
   DATA = r;
   history.replaceState(null, '', '?subject=' + id);
   $('#subTitle').textContent = r.subject.name;
-  $('#who').innerHTML = (ADMIN ? '<span class="badge gold">مشرف</span> ' : '') + '<button class="sm" id="switchBtn">مادة ثانية</button>';
+  $('#who').innerHTML = (ADMIN ? '<span class="badge gold">مشرف</span> ' : '') + '<button class="sm" id="switchBtn">مادة أخرى</button>';
   $('#switchBtn').onclick = () => { stopSession(); history.replaceState(null, '', location.pathname); $('#subTitle').textContent = 'اختر المادة'; renderSaved(); showView('pick'); };
   renderGroups(); renderPast();
   showView('subject');
@@ -66,16 +66,16 @@ function showView(v) {
 
 function renderGroups() {
   $('#groups').innerHTML = '<ul class="list">' + DATA.groups.map(g => `<li><div class="grow"><b>${esc(g.label)}</b>
-    <div class="muted small">${groupWhen(g)} • ${g.students.length} طالب</div></div>
+    <div class="muted small">${groupWhen(g)} • الطلاب: ${g.students.length}</div></div>
     <button data-g="${g.id}">بدء جلسة</button></li>`).join('') + '</ul>';
   $$('#groups [data-g]').forEach(b => b.onclick = () => busy(b, () => startSession(Number(b.dataset.g))));
 }
 function renderPast() {
   const gl = id => DATA.groups.find(g => g.id === id)?.label || '';
   $('#past').innerHTML = DATA.sessions.length ? '<ul class="list">' + DATA.sessions.map(s => `<li><div class="grow"><b>${esc(fmtDate(s.date))}</b>
-    <div class="muted small">${esc(gl(s.group_id))} • ${s.present} حاضر ${s.open ? ' • <span class="badge ok">مفتوحة</span>' : ''}</div></div>
+    <div class="muted small">${esc(gl(s.group_id))} • الحاضرون: ${s.present} ${s.open ? ' • <span class="badge ok">مفتوحة</span>' : ''}</div></div>
     <button class="ghost sm" data-s="${s.id}" data-g="${s.group_id}">فتح</button></li>`).join('') + '</ul>'
-    : '<div class="empty">ما في جلسات لسا.</div>';
+    : '<div class="empty">لا توجد جلسات بعد.</div>';
   $$('#past [data-s]').forEach(b => b.onclick = () => openSession(b.dataset.s, Number(b.dataset.g)));
 }
 
@@ -89,7 +89,7 @@ $$('.tabs [data-tab]').forEach(b => b.onclick = () => {
 async function startSession(groupId) {
   const r = await rpc('session_open', { p_token: TOKEN, p_group: groupId });
   if (!r.ok) return toast(r.msg, 'err');
-  if (r.joined) toast('في جلسة مفتوحة لهالفئة اليوم، انضميت إلها');
+  if (r.joined) toast('توجد جلسة مفتوحة لهذه الفئة اليوم، وتم الانضمام إليها');
   openSession(r.session_id, groupId);
 }
 
@@ -119,7 +119,7 @@ async function refreshQR() {
     const url = new URL('index.html', location.href).href + '#s=' + encodeURIComponent(r.payload);
     drawQR('#qr', url, 340); if (!$('#fullQr').hidden) drawQR('#qrFull', url, 900);
   }
-  $('#exitBtn').textContent = r.exit_phase ? 'إيقاف تصوير الخروج' : 'تصوير الخروج';
+  $('#exitBtn').textContent = r.exit_phase ? 'إيقاف تسجيل الانصراف' : 'تسجيل الانصراف';
   $('#exitBtn').classList.toggle('gold', r.exit_phase);
   // شريط الوقت لحد التغيير الجاي
   const ms = Math.max(300, r.next_in_ms);
@@ -131,18 +131,18 @@ async function refreshQR() {
 function drawQR(sel, text, size) {
   const el = $(sel); el.innerHTML = '';
   if (window.QRCode) new QRCode(el, { text, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
-  else el.textContent = 'ما انحمّل مولد الباركود. تأكد من النت.';
+  else el.textContent = 'تعذّر تحميل مولّد الباركود. يُرجى التحقق من الاتصال بالإنترنت.';
 }
 
 $('#fullBtn').onclick = () => { $('#fullQr').hidden = false; lastPayload = ''; refreshQR(); };
 $('#fullQr').onclick = () => { $('#fullQr').hidden = true; };
 $('#exitBtn').onclick = async () => {
   const on = !$('#exitBtn').classList.contains('gold');
-  if (on && !confirm('تبدأ تصوير الخروج؟ الطلاب الحاضرين بيصوّروا مرة ثانية قبل ما يطلعوا.')) return;
+  if (on && !confirm('بدء تسجيل الانصراف؟ سيصوّر الطلاب الحاضرون الباركود مرة أخرى قبل المغادرة.')) return;
   await rpc('session_exit_phase', { p_token: TOKEN, p_session: SESSION.id, p_on: on }); refreshQR();
 };
 $('#closeBtn').onclick = async () => {
-  if (!confirm('تنهي الجلسة؟ الباركود رح يوقف.')) return;
+  if (!confirm('هل تريد إنهاء الجلسة؟ سيتوقف الباركود.')) return;
   await rpc('session_close', { p_token: TOKEN, p_session: SESSION.id }); poll();
 };
 $('#backBtn').onclick = async () => { stopSession(); await openSubject(SUBJ); };
@@ -151,7 +151,7 @@ async function poll() {
   if (!SESSION) return;
   const r = await rpc('session_state', { p_token: TOKEN, p_session: SESSION.id });
   if (!r.ok) return toast(r.msg, 'err');
-  $('#sessSub').textContent = fmtDate(r.session.date) + (r.session.open ? ' • مفتوحة لحد ' + fmtTime(r.session.ends_at) : ' • مسكّرة');
+  $('#sessSub').textContent = fmtDate(r.session.date) + (r.session.open ? ' • مفتوحة حتى ' + fmtTime(r.session.ends_at) : ' • مغلقة');
   if (r.session.open && !qrTimer) refreshQR();
   if (!r.session.open) { clearTimeout(qrTimer); qrTimer = null; $('#qrWrap').hidden = true; $('#closedMsg').hidden = false; $('#closeBtn').hidden = true; }
   else $('#closeBtn').hidden = false;
@@ -167,7 +167,7 @@ function renderRoster(list) {
   // ما منعيد رسم خانات العذر إذا الدكتور عم يكتب
   if (!document.activeElement?.matches('#pending input')) {
     $('#pending').innerHTML = pend.map(s => `<li><div class="grow"><b>${esc(s.name)}</b>
-      <div class="muted small">صوّر ${esc(fmtTime(s.scanned_at))}</div>
+      <div class="muted small">وقت التصوير: ${esc(fmtTime(s.scanned_at))}</div>
       <input placeholder="العذر (اختياري)" data-ex="${s.id}" style="margin-top:6px"></div>
       <button class="sm" data-acc="${s.id}">قبول</button><button class="danger sm" data-rej="${s.id}">رفض</button></li>`).join('');
     $$('#pending [data-acc]').forEach(b => b.onclick = () => decide(b.dataset.acc, true));
@@ -176,17 +176,17 @@ function renderRoster(list) {
   const rows = list.filter(s => s.status !== 'pending');
   $('#roster').innerHTML = rows.length ? rows.map(s => {
     const tags = [];
-    if (!s.in_group && s.kind === 'other_group') tags.push('<span class="badge info">فئة ثانية</span>');
+    if (!s.in_group && s.kind === 'other_group') tags.push('<span class="badge info">فئة أخرى</span>');
     if (s.repeater) tags.push('<span class="badge gold">معيد</span>');
     if (s.status === 'rejected') tags.push('<span class="badge bad">مرفوض</span>');
-    if (s.device_alert) tags.push('<span class="badge warn" title="جواله حاول يسجل طالب ثاني">⚠ الجوال</span>');
+    if (s.device_alert) tags.push('<span class="badge warn" title="حاول هاتفه تسجيل طالب آخر">⚠ الهاتف</span>');
     if (s.account === 'pending') tags.push('<span class="badge warn">حساب غير مؤكد</span>');
-    if (s.exit_at) tags.push('<span class="badge ok">صوّر الخروج</span>');
-    const how = s.status === 'present' ? (s.method === 'scan' ? 'صوّر ' + fmtTime(s.scanned_at) : 'يدوي') : '';
+    if (s.exit_at) tags.push('<span class="badge ok">سجّل الانصراف</span>');
+    const how = s.status === 'present' ? (s.method === 'scan' ? 'بالتصوير ' + fmtTime(s.scanned_at) : 'يدوي') : '';
     return `<li class="st-${s.status || 'none'}"><input type="checkbox" class="tick" data-mark="${s.id}" ${s.status === 'present' ? 'checked' : ''}
       aria-label="حضور ${esc(s.name)}"><div class="grow"><b>${esc(s.name)}</b>${s.uni_id ? ` <span class="muted small">${esc(s.uni_id)}</span>` : ''}
       <div class="small muted">${how} ${tags.join(' ')} ${s.excuse ? '• عذر: ' + esc(s.excuse) : ''}</div></div></li>`;
-  }).join('') : '<div class="empty">ما في طلاب بهالفئة.</div>';
+  }).join('') : '<div class="empty">لا يوجد طلاب في هذه الفئة.</div>';
   $$('#roster [data-mark]').forEach(c => c.onchange = async () => {
     const r = await rpc('mark', { p_token: TOKEN, p_session: SESSION.id, p_student: c.dataset.mark, p_present: c.checked });
     if (!r.ok) { toast(r.msg, 'err'); c.checked = !c.checked; }
@@ -197,7 +197,7 @@ function renderRoster(list) {
 async function decide(id, accept) {
   const ex = $(`#pending [data-ex="${id}"]`)?.value || null;
   const r = await rpc('decide', { p_token: TOKEN, p_session: SESSION.id, p_student: id, p_accept: accept, p_excuse: ex });
-  r.ok ? toast(accept ? 'انقبل' : 'انرفض') : toast(r.msg, 'err');
+  r.ok ? toast(accept ? 'تم القبول' : 'تم الرفض') : toast(r.msg, 'err');
   document.activeElement?.blur(); poll();
 }
 
@@ -210,11 +210,11 @@ $('#searchQ').oninput = () => {
     const r = await rpc('search_students', { p_token: TOKEN, p_subject: SUBJ, p_query: q });
     $('#searchRes').innerHTML = (r.students || []).map(s => `<li><div class="grow"><b>${esc(s.name)}</b>
       <div class="muted small">${s.repeater ? 'معيد' : esc(s.group_label || '')}</div></div>
-      <button class="sm" data-add="${s.id}">إضافة</button></li>`).join('') || '<div class="empty">ما في نتائج من طلاب المادة أو المعيدين.</div>';
+      <button class="sm" data-add="${s.id}">إضافة</button></li>`).join('') || '<div class="empty">لا توجد نتائج من طلاب المادة أو المعيدين.</div>';
     $$('#searchRes [data-add]').forEach(b => b.onclick = async () => {
       const ex = prompt('العذر (اختياري):') || null;
       const r = await rpc('add_to_session', { p_token: TOKEN, p_session: SESSION.id, p_student: b.dataset.add, p_excuse: ex });
-      r.ok ? toast('انضاف', 'ok') : toast(r.msg, 'err');
+      r.ok ? toast('تمت الإضافة', 'ok') : toast(r.msg, 'err');
       $('#searchQ').value = ''; $('#searchRes').innerHTML = ''; poll();
     });
   }, 300);
@@ -226,7 +226,7 @@ async function loadReport() {
   $('#report').innerHTML = '<div class="empty"><span class="spin"></span></div>';
   REPORT = await rpc('subject_report', { p_token: TOKEN, p_subject: SUBJ });
   if (!REPORT.ok) return toast(REPORT.msg, 'err');
-  $('#report').innerHTML = `<p class="muted">${REPORT.sessions.length} جلسة</p><table><thead><tr><th>الطالب</th><th>الفئة</th><th>حضر</th><th>من</th><th>النسبة</th></tr></thead><tbody>` +
+  $('#report').innerHTML = `<p class="muted">عدد الجلسات: ${REPORT.sessions.length}</p><table><thead><tr><th>الطالب</th><th>الفئة</th><th>حضر</th><th>من</th><th>النسبة</th></tr></thead><tbody>` +
     REPORT.students.map(s => {
       const pct = s.sessions ? Math.round(s.attended / s.sessions * 100) : null;
       return `<tr><td>${esc(s.name)}</td><td>${esc(s.group_label)}</td><td>${s.attended}</td><td>${s.sessions}</td>
@@ -234,7 +234,7 @@ async function loadReport() {
     }).join('') + '</tbody></table>';
 }
 $('#xlsBtn').onclick = () => {
-  if (!REPORT?.ok || !window.XLSX) return toast('ما في بيانات', 'err');
+  if (!REPORT?.ok || !window.XLSX) return toast('لا توجد بيانات', 'err');
   const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
   const st = REPORT.students.map(s => ({ 'الطالب': s.name, 'الرقم الجامعي': s.uni_id || '', 'الفئة': s.group_label,
     'حضر': s.attended, 'من': s.sessions, 'النسبة %': s.sessions ? Math.round(s.attended / s.sessions * 100) : '' }));
@@ -243,8 +243,8 @@ $('#xlsBtn').onclick = () => {
   const ST = { present: 'حاضر', pending: 'بانتظار', rejected: 'مرفوض' };
   const rows = REPORT.attendance.map(a => ({ 'التاريخ': sess[a.session_id]?.date, 'الفئة': sess[a.session_id]?.group, 'الطالب': a.name,
     'الحالة': ST[a.status], 'الطريقة': a.method === 'scan' ? 'تصوير' : 'يدوي',
-    'النوع': a.kind === 'other_group' ? 'فئة ثانية' : a.kind === 'repeat' ? 'معيد' : '', 'العذر': a.excuse || '' }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'كل الحضور');
+    'النوع': a.kind === 'other_group' ? 'فئة أخرى' : a.kind === 'repeat' ? 'معيد' : '', 'العذر': a.excuse || '' }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'سجل الحضور');
   XLSX.writeFile(wb, `حضور ${DATA.subject.name}.xlsx`);
 };
 

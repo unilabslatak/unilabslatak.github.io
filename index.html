@@ -36,26 +36,26 @@
 
 <main class="wrap">
   <div id="inapp" class="msg warn" hidden>
-    أنت فاتح الموقع من داخل تطبيق (متل تلغرام أو واتساب). افتحه بالمتصفح (⋮ ← فتح بالمتصفح) حتى يضل حسابك محفوظ وتشتغل الكاميرا.
+    فتحتَ الموقع من داخل تطبيق (مثل تلغرام أو واتساب). يُرجى فتحه في المتصفح (⋮ ← فتح في المتصفح) ليبقى حسابك محفوظاً وتعمل الكاميرا.
   </div>
 
   <!-- ====== الدخول والتسجيل ====== -->
   <section id="authView" hidden>
-    <div id="holdMsg" class="msg info" hidden>صوّرت الباركود. سجّل دخولك خلال دقيقتين وبينسجل حضورك بوقت التصوير.</div>
+    <div id="holdMsg" class="msg info" hidden>تم تصوير الباركود. يُرجى تسجيل الدخول خلال دقيقتين، وسيُسجَّل حضورك بتوقيت التصوير.</div>
     <div class="card">
       <div class="tabs"><button id="tLogin" class="on">تسجيل الدخول</button><button id="tReg">حساب جديد</button></div>
 
       <form id="loginForm" autocomplete="on">
-        <label>الاسم الثلاثي<input id="lName" autocomplete="name" required maxlength="100" placeholder="اسمك، اسم الأب، الكنية"></label>
+        <label>الاسم الثلاثي<input id="lName" autocomplete="name" required maxlength="100" placeholder="الاسم، اسم الأب، الكنية"></label>
         <div id="lUniBox" hidden><label>الرقم الجامعي<input id="lUni" inputmode="numeric" maxlength="15"></label></div>
-        <label>كلمة السر<input id="lPass" type="password" autocomplete="current-password" required></label>
+        <label>كلمة المرور<input id="lPass" type="password" autocomplete="current-password" required></label>
         <div id="lMsg" class="msg err" hidden></div>
         <button class="big" type="submit">دخول</button>
-        <p class="muted small">نسيت كلمة السر؟ راجع المشرف.</p>
+        <p class="muted small">نسيت كلمة المرور؟ يُرجى مراجعة المشرف.</p>
       </form>
 
       <form id="regForm" hidden>
-        <label>الاسم الثلاثي<input id="rName" autocomplete="name" required maxlength="100" placeholder="اسمك، اسم الأب، الكنية"></label>
+        <label>الاسم الثلاثي<input id="rName" autocomplete="name" required maxlength="100" placeholder="الاسم، اسم الأب، الكنية"></label>
         <div class="grid2">
           <label>التخصص<select id="rSpec" required></select></label>
           <label>السنة<select id="rYear" required>
@@ -63,13 +63,13 @@
             <option value="4">الرابعة</option><option value="5">الخامسة</option></select></label>
         </div>
         <div id="rUniBox" hidden>
-          <div class="msg info">في طالب مسجل بنفس الاسم. اكتب رقمك الجامعي لنميّزك.</div>
+          <div class="msg info">يوجد طالب مسجل بالاسم نفسه. يُرجى إدخال الرقم الجامعي للتمييز بينكما.</div>
           <label>الرقم الجامعي<input id="rUni" inputmode="numeric" maxlength="15"></label>
         </div>
-        <label>كلمة السر (6 أحرف أو أكثر)<input id="rPass" type="password" autocomplete="new-password" required minlength="6"></label>
+        <label>كلمة المرور (6 أحرف على الأقل)<input id="rPass" type="password" autocomplete="new-password" required minlength="6"></label>
         <div id="rMsg" class="msg err" hidden></div>
         <button class="big" type="submit">إنشاء الحساب</button>
-        <p class="muted small">كل جوال إله حساب واحد. حسابك بيتأكد لما تحضر أول جلسة.</p>
+        <p class="muted small">يُسمح بحساب واحد لكل جهاز، ويُؤكَّد حسابك تلقائياً عند حضورك أول جلسة.</p>
       </form>
     </div>
   </section>
@@ -77,8 +77,8 @@
   <!-- ====== حساب الطالب ====== -->
   <section id="mainView" hidden>
     <div id="installBox" class="card" hidden>
-      <h2>ثبّت التطبيق على جوالك</h2>
-      <p class="muted">حتى يضل حسابك محفوظ طول السنة ويفتح بسرعة.</p>
+      <h2>ثبّت التطبيق على هاتفك</h2>
+      <p class="muted">ليبقى حسابك محفوظاً طوال العام ويفتح بسرعة.</p>
       <button id="installBtn" hidden>تثبيت</button>
       <ol id="iosSteps" class="install-steps" hidden>
         <li>اضغط زر المشاركة <b>⬆︎</b> أسفل الشاشة</li>
@@ -88,7 +88,7 @@
       <button class="ghost sm" id="installLater">لاحقاً</button>
     </div>
 
-    <div id="pendingMsg" class="msg info" hidden>حسابك بانتظار التأكيد، وبيتأكد تلقائياً لما تحضر أول جلسة.</div>
+    <div id="pendingMsg" class="msg info" hidden>حسابك بانتظار التأكيد، وسيُؤكَّد تلقائياً عند حضورك أول جلسة.</div>
     <div id="announcements"></div>
 
     <button class="big scanbtn" id="scanBtn">
@@ -97,13 +97,13 @@
     </button>
     <div style="height:14px"></div>
 
-    <div class="tabs"><button data-tab="subjects" class="on">موادي</button><button data-tab="attendance">حضوري</button><button data-tab="repeats">مواد بعيدها</button></div>
+    <div class="tabs"><button data-tab="subjects" class="on">موادي</button><button data-tab="attendance">حضوري</button><button data-tab="repeats">المواد التي أعيدها</button></div>
 
     <div id="tab-subjects" class="card"><div id="subjects"><div class="empty"><span class="spin"></span></div></div></div>
     <div id="tab-attendance" class="card" hidden><h2>سجل حضوري</h2><div id="attendance"></div></div>
     <div id="tab-repeats" class="card" hidden>
-      <h2>مواد بعيدها</h2>
-      <p class="muted">إذا راسب بمادة أو عم تعيدها، أضفها هون. بتحضر أي فئة فيها بدون حجز.</p>
+      <h2>المواد التي أعيدها</h2>
+      <p class="muted">إن كنت تعيد مادةً ما فأضفها هنا، ويمكنك حينها حضور أي فئة منها دون حجز.</p>
       <div id="repeats"></div>
       <div class="row" style="margin-top:10px"><select id="repeatSel"></select><button id="repeatAdd">إضافة</button></div>
     </div>
