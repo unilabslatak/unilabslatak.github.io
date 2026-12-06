@@ -1,6 +1,7 @@
 // صفحة الدكتور
 let CAT = null, SUBJ = null, TOKEN = null, DATA = null, SESSION = null, qrTimer = null, pollTimer = null, lastPayload = '';
 const ADMIN = store.get('adm_token');           // المشرف بيدخل أي مادة بدون رمز
+let MERGED_KEY = '';                              // آخر حالة دمج مرسومة
 const saved = () => store.json('doc_subjects', {});   // {subjectId: {token, name}}
 
 // ---------- اختيار المادة ----------
@@ -54,7 +55,7 @@ async function openSubject(id) {
   DATA = r;
   history.replaceState(null, '', '?subject=' + id);
   $('#subTitle').textContent = r.subject.name;
-  $('#who').innerHTML = (ADMIN ? '<span class="badge gold">مشرف</span> ' : '') + '<button class="sm" id="switchBtn">مادة أخرى</button>';
+  $('#who').innerHTML = (ADMIN ? '<span class="badge gold">مشرف</span> ' : '') + '<button class="ghost sm" id="switchBtn">مادة أخرى</button>';
   $('#switchBtn').onclick = () => { stopSession(); history.replaceState(null, '', location.pathname); $('#subTitle').textContent = 'اختر المادة'; renderSaved(); showView('pick'); };
   renderGroups(); renderPast();
   showView('subject');
@@ -75,7 +76,7 @@ function renderPast() {
   $('#past').innerHTML = DATA.sessions.length ? '<ul class="list">' + DATA.sessions.map(s => `<li><div class="grow"><b>${esc(fmtDate(s.date))}</b>
     <div class="muted small">${esc(gl(s.group_id))} • الحاضرون: ${s.present} ${s.open ? ' • <span class="badge ok">مفتوحة</span>' : ''}</div></div>
     <button class="ghost sm" data-s="${s.id}" data-g="${s.group_id}">فتح</button></li>`).join('') + '</ul>'
-    : '<div class="empty">لا توجد جلسات بعد.</div>';
+    : empty('لا توجد جلسات بعد.', 'calendar');
   $$('#past [data-s]').forEach(b => b.onclick = () => openSession(b.dataset.s, Number(b.dataset.g)));
 }
 
@@ -97,14 +98,16 @@ async function openSession(id, groupId) {
   stopSession();
   SESSION = { id, groupId };
   const g = DATA.groups.find(x => x.id === groupId);
-  $('#sessTitle').textContent = `${DATA.subject.name} • ${g?.label || ''}`;
-  $('#fullCap').textContent = `${DATA.subject.name} • ${g?.label || ''}`;
+  const gname = (g?.label || '') + (g?.room ? ' • ' + g.room : '');
+  $('#sessTitle').textContent = `${DATA.subject.name} • ${gname}`;
+  $('#fullCap').textContent = `${DATA.subject.name} • ${gname}`;
   showView('session');
   await poll();
   pollTimer = setInterval(() => { if (!document.hidden) poll(); }, 3000);
 }
 
 function stopSession() {
+  MERGED_KEY = '';
   clearInterval(pollTimer); clearTimeout(qrTimer); qrTimer = null; SESSION = null; lastPayload = '';
 }
 
@@ -148,10 +151,50 @@ async function poll() {
   if (r.session.open && !qrTimer) refreshQR();
   if (!r.session.open) { clearTimeout(qrTimer); qrTimer = null; $('#qrWrap').hidden = true; $('#closedMsg').hidden = false; $('#closeBtn').hidden = true; }
   else $('#closeBtn').hidden = false;
-  renderRoster(r.students);
+  r.session.merged = r.session.merged || [];
+  renderMerge(r.session);
+  renderRoster(r.students, r.session.merged.length > 0);
 }
 
-function renderRoster(list) {
+// ---------- دمج الفئات ----------
+function renderMerge(s) {
+  $('#mergeCard').hidden = false;
+  const glabel = id => { const g = DATA.groups.find(x => x.id === id); return g ? g.label + (g.room ? ' • ' + g.room : '') : ''; };
+  const base = DATA.groups.find(x => x.id === SESSION.groupId);
+  const title = [glabel(SESSION.groupId), ...s.merged.map(m => m.label)].join(' + ');
+  $('#sessTitle').textContent = `${DATA.subject.name} • ${title}`;
+  $('#fullCap').textContent = `${DATA.subject.name} • ${title}`;
+  $('#mergedInto').hidden = !s.merged_into;
+  if (s.merged_into) $('#mergedInto').textContent = 'هذه الجلسة مدموجة مع جلسة أخرى، والباركود يعمل للفئتين.';
+  $('#mergeRow').hidden = !s.open || !!s.merged_into;
+  const key = JSON.stringify([s.merged, s.open]);
+  if (key === MERGED_KEY) return;
+  MERGED_KEY = key;
+  $('#merged').innerHTML = s.merged.map(m => `<li><div class="grow"><b>${esc(m.label)}</b>${m.room ? ` <span class="room small">${esc(m.room)}</span>` : ''}</div>
+    ${s.open && !s.merged_into ? `<button class="danger sm" data-unmerge="${m.group_id}">فك الدمج</button>` : '<span class="badge ok">مدموجة</span>'}</li>`).join('');
+  $$('#merged [data-unmerge]').forEach(b => b.onclick = async () => {
+    if (!confirm('فك دمج هذه الفئة؟ يبقى حضور من سجّل منها محفوظاً.')) return;
+    const r = await rpc('session_merge', { p_token: TOKEN, p_session: SESSION.id, p_group: Number(b.dataset.unmerge), p_on: false });
+    r.ok ? poll() : toast(r.msg, 'err');
+  });
+  // الفئات المتاحة: نفس اليوم والوقت أولاً
+  const taken = new Set([SESSION.groupId, ...s.merged.map(m => m.group_id)]);
+  const same = g => base && g.weekday === base.weekday && g.start === base.start;
+  const opts = DATA.groups.filter(g => !taken.has(g.id)).sort((a, b) => same(b) - same(a));
+  $('#mergeSel').innerHTML = opts.length
+    ? opts.map(g => `<option value="${g.id}">${esc(g.label)}${g.room ? ' • ' + esc(g.room) : ''}${same(g) ? ' (بالوقت نفسه)' : ''}</option>`).join('')
+    : '<option value="">لا توجد فئات أخرى</option>';
+  $('#mergeBtn').disabled = !opts.length;
+}
+$('#mergeBtn').onclick = async () => {
+  const id = Number($('#mergeSel').value); if (!id) return;
+  const g = DATA.groups.find(x => x.id === id);
+  if (!confirm(`دمج ${g.label} في هذه الجلسة؟ سيُسجَّل طلابها بالباركود نفسه، كلٌّ في فئته.`)) return;
+  const r = await busy($('#mergeBtn'), () => rpc('session_merge', { p_token: TOKEN, p_session: SESSION.id, p_group: id, p_on: true }));
+  r.ok ? (toast('تم الدمج', 'ok'), poll()) : toast(r.msg, 'err');
+};
+
+function renderRoster(list, showGroup = false) {
   const present = list.filter(s => s.status === 'present');
   $('#cPresent').textContent = present.length;
   $('#cTotal').textContent = list.filter(s => s.in_group).length;
@@ -169,6 +212,7 @@ function renderRoster(list) {
   const rows = list.filter(s => s.status !== 'pending');
   $('#roster').innerHTML = rows.length ? rows.map(s => {
     const tags = [];
+    if (showGroup && s.in_group && s.group_label) tags.push(`<span class="badge info">${esc(s.group_label)}</span>`);
     if (!s.in_group && s.kind === 'other_group') tags.push('<span class="badge info">فئة أخرى</span>');
     if (s.repeater) tags.push('<span class="badge gold">معيد</span>');
     if (s.status === 'rejected') tags.push('<span class="badge bad">مرفوض</span>');
@@ -178,7 +222,7 @@ function renderRoster(list) {
     return `<li class="st-${s.status || 'none'}"><input type="checkbox" class="tick" data-mark="${s.id}" ${s.status === 'present' ? 'checked' : ''}
       aria-label="حضور ${esc(s.name)}"><div class="grow"><b>${esc(s.name)}</b>${s.uni_id ? ` <span class="muted small">${esc(s.uni_id)}</span>` : ''}
       <div class="small muted">${how} ${tags.join(' ')} ${s.excuse ? '• عذر: ' + esc(s.excuse) : ''}</div></div></li>`;
-  }).join('') : '<div class="empty">لا يوجد طلاب في هذه الفئة.</div>';
+  }).join('') : empty('لا يوجد طلاب في هذه الفئة.', 'users');
   $$('#roster [data-mark]').forEach(c => c.onchange = async () => {
     const r = await rpc('mark', { p_token: TOKEN, p_session: SESSION.id, p_student: c.dataset.mark, p_present: c.checked });
     if (!r.ok) { toast(r.msg, 'err'); c.checked = !c.checked; }
@@ -202,7 +246,7 @@ $('#searchQ').oninput = () => {
     const r = await rpc('search_students', { p_token: TOKEN, p_subject: SUBJ, p_query: q });
     $('#searchRes').innerHTML = (r.students || []).map(s => `<li><div class="grow"><b>${esc(s.name)}</b>
       <div class="muted small">${s.repeater ? 'معيد' : esc(s.group_label || '')}</div></div>
-      <button class="sm" data-add="${s.id}">إضافة</button></li>`).join('') || '<div class="empty">لا توجد نتائج من طلاب المادة أو المعيدين.</div>';
+      <button class="sm" data-add="${s.id}">إضافة</button></li>`).join('') || empty('لا توجد نتائج من طلاب المادة أو المعيدين.');
     $$('#searchRes [data-add]').forEach(b => b.onclick = async () => {
       const ex = prompt('العذر (اختياري):') || null;
       const r = await rpc('add_to_session', { p_token: TOKEN, p_session: SESSION.id, p_student: b.dataset.add, p_excuse: ex });

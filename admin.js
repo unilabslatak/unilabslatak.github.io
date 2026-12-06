@@ -39,7 +39,7 @@ async function load() {
   if (!r.ok) { store.del('adm_token'); TOKEN = null; return load(); }
   OV = r;
   $('#loginView').hidden = true; $('#mainView').hidden = false;
-  $('#who').innerHTML = '<button class="sm" id="docBtn">صفحة الدكتور</button> <button class="sm" id="outBtn">خروج</button>';
+  $('#who').innerHTML = '<button class="ghost sm" id="docBtn">صفحة الدكتور</button><button class="iconbtn" id="outBtn" title="تسجيل الخروج" aria-label="تسجيل الخروج">' + icon('logout') + '</button>';
   $('#outBtn').onclick = logout; $('#docBtn').onclick = () => window.open('doctor.html', '_blank');
   const sem = OV.semesters.find(s => s.id === OV.settings.active_semester);
   $('#semName').textContent = sem ? sem.name : 'لا يوجد فصل حالي';
@@ -89,14 +89,14 @@ function renderSubjects() {
   const sp = Number($('#fSpec').value) || null, yr = Number($('#fYear').value) || null;
   const subs = OV.subjects.filter(s => s.semester_id === OV.settings.active_semester
     && (!sp || s.specialties.includes(sp)) && (!yr || s.year === yr));
-  $('#subjects').innerHTML = subs.length ? '' : '<div class="empty">لا توجد مواد.</div>';
+  $('#subjects').innerHTML = subs.length ? '' : empty('لا توجد مواد.');
   for (const s of subs) {
     const el = h(`<div class="subj"><div class="subj-head"><div><b>${esc(s.name)}</b>
       <span class="badge ${STATE[s.state][1]}">${STATE[s.state][0]}</span>
       <div class="muted small">السنة ${YEARS[s.year]} • ${s.specialties.map(specName).map(esc).join('، ')}
       ${s.soft_cap ? ` • فتح متدرج: ${s.soft_cap}، وتُفتح الزيادة عند بلوغ ${s.unlock_count} فئات ${s.unlock_at} طالباً` : ''}
       ${s.has_code ? '' : ' • <span class="badge warn">بلا رمز</span>'}</div></div>
-      <div class="row" style="flex:0 0 auto">
+      <div class="row subj-actions">
         <button class="sm ghost" data-a="edit">تعديل</button><button class="sm ghost" data-a="code">رمز جديد</button>
         <button class="sm ghost" data-a="lock">${s.locked ? 'فك التثبيت' : 'تثبيت المادة'}</button>
         <button class="sm" data-a="doctor">فتح بصفة دكتور</button></div></div>
@@ -163,12 +163,13 @@ function groupForm(s, g) {
     <div class="grid2"><label>اليوم<select id="gD">${WEEKDAYS.map((d, i) => `<option value="${i}" ${g?.weekday === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
     <label>الأسبوع<select id="gW"><option value="">كل أسبوع</option>${[1, 2, 3, 4].map(w => `<option value="${w}" ${g?.week === w ? 'selected' : ''}>الأسبوع ${w}</option>`).join('')}</select></label>
     <label>من<input type="time" id="gS" value="${g?.start || '08:00'}"></label><label>إلى<input type="time" id="gE" value="${g?.end || '09:30'}"></label></div>
-    <label>عدد المقاعد<input type="number" id="gC" value="${g?.capacity || 50}"></label>
+    <div class="grid2"><label>القاعة (اختياري)<input id="gR" value="${esc(g?.room || '')}" placeholder="مثال: المخبر 3"></label>
+    <label>عدد المقاعد<input type="number" id="gC" value="${g?.capacity || 50}"></label></div>
     <div id="gMsg" class="msg err" hidden></div>
     <div class="row"><button id="gSave">حفظ</button>${g ? '<button class="danger" id="gDel">حذف الفئة</button>' : ''}</div>`, box => {
     $('#gSave').onclick = async () => {
       const r = await call('admin_group_save', { p_id: g?.id ?? null, p_subject: s.id, p_label: $('#gL').value, p_weekday: Number($('#gD').value),
-        p_start: $('#gS').value, p_end: $('#gE').value, p_week: $('#gW').value ? Number($('#gW').value) : null, p_capacity: Number($('#gC').value) });
+        p_start: $('#gS').value, p_end: $('#gE').value, p_week: $('#gW').value ? Number($('#gW').value) : null, p_capacity: Number($('#gC').value), p_room: $('#gR').value || null });
       if (!r.ok) { $('#gMsg').hidden = false; $('#gMsg').textContent = r.msg; return; }
       closeModal(); load();
     };
@@ -194,7 +195,7 @@ async function loadStudents() {
       <td class="small">${s.bookings.map(b => { const su = subj(b.subject_id); const g = su?.groups.find(x => x.id === b.group_id);
         return `${esc(su?.name || '')}: ${esc(g?.label || '')}${b.source === 'auto' ? ' (تلقائي)' : b.source === 'admin' ? ' (مشرف)' : ''}`; }).join('<br>') || '—'}</td>
       <td><button class="sm ghost" data-st="${s.id}">إجراءات</button></td></tr>`).join('') + '</tbody></table>'
-    : '<div class="empty">لا توجد نتائج.</div>';
+    : empty('لا توجد نتائج.', 'users');
   $$('#students [data-st]').forEach(b => b.onclick = () => studentActions(r.students.find(s => s.id === b.dataset.st)));
 }
 
@@ -262,7 +263,7 @@ $('#rLoad').onclick = async () => {
   const r = await call('admin_repeaters', { p_subject: id });
   $('#rOut').innerHTML = r.repeaters?.length ? '<ul class="list">' + r.repeaters.map(x => `<li><div class="grow"><b>${esc(x.name)}</b>
     <span class="muted small">السنة ${x.year}</span></div><button class="danger sm" data-un="${x.id}">إزالة صفة المعيد</button></li>`).join('') + '</ul>'
-    : '<div class="empty">لا يوجد معيدون في هذه المادة.</div>';
+    : empty('لا يوجد معيدون في هذه المادة.', 'users');
   $$('#rOut [data-un]').forEach(b => b.onclick = async () => {
     const r2 = await call('admin_unset_repeat', { p_student: b.dataset.un, p_subject: id }); r2.ok ? $('#rLoad').click() : toast(r2.msg, 'err');
   });
@@ -277,7 +278,7 @@ async function loadAnnouncements() {
   const r = await call('admin_announcements');
   $('#nList').innerHTML = r.announcements?.length ? '<ul class="list">' + r.announcements.map(a => `<li><div class="grow">${esc(a.body)}
     <div class="muted small">${esc(a.subject || 'كل الطلاب')} • ${esc(fmtDate(a.at))}</div></div><button class="danger sm" data-del="${a.id}">حذف</button></li>`).join('') + '</ul>'
-    : '<div class="empty">لا توجد إعلانات.</div>';
+    : empty('لا توجد إعلانات.', 'bell');
   $$('#nList [data-del]').forEach(b => b.onclick = async () => { await call('admin_announcement_delete', { p_id: Number(b.dataset.del) }); loadAnnouncements(); });
 }
 

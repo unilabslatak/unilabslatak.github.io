@@ -59,7 +59,7 @@ function logout() {
 }
 
 function showAuth() {
-  $('#mainView').hidden = true; $('#authView').hidden = false; $('#who').hidden = true;
+  $('#mainView').hidden = true; $('#authView').hidden = false; $('#who').hidden = true; document.body.classList.remove('has-nav');
   if (pollTimer) clearInterval(pollTimer);
 }
 
@@ -72,13 +72,13 @@ async function loadMe() {
     return;
   }
   ME = r;
-  $('#authView').hidden = true; $('#mainView').hidden = false;
+  $('#authView').hidden = true; $('#mainView').hidden = false; document.body.classList.add('has-nav');
   $('#who').hidden = false;
-  $('#who').innerHTML = `<div>${esc(ME.student.name)}</div><button class="sm" id="logoutBtn">خروج</button>`;
+  $('#who').innerHTML = `<span class="chip"><span>${esc(ME.student.name.split(/\s+/)[0])}</span><span class="avatar">${esc(initials(ME.student.name))}</span></span><button class="iconbtn" id="logoutBtn" title="تسجيل الخروج" aria-label="تسجيل الخروج">${icon('logout')}</button>`;
   $('#logoutBtn').onclick = () => { if (confirm('هل تريد تسجيل الخروج من حسابك على هذا الجهاز؟')) logout(); };
   $('#pendingMsg').hidden = ME.student.status !== 'pending';
   $('#announcements').innerHTML = ME.announcements.slice(0, 3).map(a =>
-    `<div class="msg info"><b>إعلان${a.subject_id ? ' (' + esc(subjectName(a.subject_id)) + ')' : ''}:</b> ${esc(a.body)}</div>`).join('');
+    `<div class="msg info ann">${icon('bell')}<div><b>إعلان${a.subject_id ? ' • ' + esc(subjectName(a.subject_id)) : ''}</b><br>${esc(a.body)}</div></div>`).join('');
   renderSubjects(); renderAttendance(); renderRepeats(); maybeInstall();
 }
 
@@ -103,38 +103,38 @@ const STATE_TXT = { not_yet: 'الحجز لم يفتح بعد', open: 'الحج�
 function renderSubjects() {
   const box = $('#subjects');
   const subs = mySubjects();
-  if (!subs.length) { box.innerHTML = '<div class="empty">لا توجد مواد لتخصصك وسنتك في هذا الفصل حتى الآن.</div>'; return; }
+  if (!subs.length) { box.innerHTML = '<div class="card">' + empty('لا توجد مواد لتخصصك وسنتك في هذا الفصل حتى الآن.', 'calendar') + '</div>'; return; }
   box.innerHTML = '';
   for (const s of subs) {
     const b = ME.bookings.find(x => x.subject_id === s.id);
     const rep = ME.repeats.find(x => x.subject_id === s.id);
-    const el = h(`<div class="subject"><div class="subject-head"><h3 style="margin:0">${esc(s.name)}</h3>
-      <span class="badge ${s.state === 'open' ? 'ok' : s.state === 'locked' ? 'info' : 'warn'}">${STATE_TXT[s.state]}</span></div></div>`);
-    if (s.state === 'not_yet' && s.booking_open_at) el.appendChild(h(`<p class="muted">يُفتح الحجز ${esc(fmtDate(s.booking_open_at))} الساعة ${esc(fmtTime(s.booking_open_at))}</p>`));
-    if (s.state === 'open' && s.booking_close_at) el.appendChild(h(`<p class="muted">يُغلق الحجز ${esc(fmtDate(s.booking_close_at))} الساعة ${esc(fmtTime(s.booking_close_at))}</p>`));
+    const el = h(`<div class="subject"><div class="subject-head"><h3>${esc(s.name)}</h3>
+      <span class="badge ${s.state === 'open' ? 'ok' : s.state === 'locked' ? 'info' : s.state === 'closed' ? 'bad' : 'warn'}">${STATE_TXT[s.state]}</span></div></div>`);
+    if (s.state === 'not_yet' && s.booking_open_at) el.appendChild(h(`<p class="meta">${icon('clock')}يُفتح الحجز ${esc(fmtDate(s.booking_open_at))} الساعة ${esc(fmtTime(s.booking_open_at))}</p>`));
+    if (s.state === 'open' && s.booking_close_at) el.appendChild(h(`<p class="meta">${icon('clock')}يُغلق الحجز ${esc(fmtDate(s.booking_close_at))} الساعة ${esc(fmtTime(s.booking_close_at))}</p>`));
 
     if (rep) {
       el.appendChild(h('<div class="msg info">أنت مسجل معيداً في هذه المادة، ويمكنك حضور أي فئة دون حجز.</div>'));
     } else if (s.state === 'locked' || s.state === 'closed') {
-      el.appendChild(b ? h(`<div class="msg ok"><b>فئتك: ${esc(b.label)}</b><br>${groupWhen(b)}</div>`)
+      el.appendChild(b ? h(`<div class="mygroup"><span class="ico">${icon('users')}</span><div><b>فئتك: ${esc(b.label)}</b><span class="small">${groupWhen(b)}</span></div></div>`)
                        : h('<div class="msg warn">ليس لديك فئة في هذه المادة. يُرجى مراجعة المشرف.</div>'));
     } else {
-      if (b) el.appendChild(h(`<div class="msg ok">حجزت <b>${esc(b.label)}</b>. يمكنك التبديل حتى إغلاق الحجز.</div>`));
+      if (b) el.appendChild(h(`<div class="mygroup"><span class="ico">${icon('check')}</span><div><b>حجزت ${esc(b.label)}</b><span class="small muted">يمكنك التبديل إلى فئة أخرى حتى إغلاق الحجز.</span></div></div>`));
       if (s.soft_cap && s.groups.some(g => g.limit < g.capacity))
         el.appendChild(h(`<p class="muted small">تُغلق كل فئة عند ${s.soft_cap} طالباً، وتُفتح المقاعد الإضافية عند بلوغ ${s.unlock_count} فئات أخرى ${s.unlock_at} طالباً.</p>`));
       const grid = h('<div class="slots"></div>');
       for (const g of s.groups) {
         const left = g.limit - g.taken, full = left <= 0, mine = b && b.group_id === g.id;
         const btn = h(`<button class="slot ${mine ? 'mine' : ''} ${full ? 'full' : left <= 3 ? 'low' : ''}" ${(s.state !== 'open' || (full && !mine)) ? 'disabled' : ''}>
-          <b>${esc(g.label)}</b><span class="muted small">${groupWhen(g)}</span>
+          ${mine ? `<span class="check">${icon('check')}</span>` : ''}<b>${esc(g.label)}</b><span class="when">${groupWhen(g)}</span>
           <div class="bar"><i style="width:${Math.min(100, Math.round(g.taken / g.limit * 100))}%"></i></div>
-          <span class="small">${mine ? '✓ فئتك' : full ? 'ممتلئة' : 'متبقي ' + left}</span></button>`);
+          <span class="seats"><span>${mine ? 'فئتك' : full ? 'ممتلئة' : 'متبقٍّ ' + left}</span><span class="muted">${g.taken}/${g.limit}</span></span></button>`);
         if (!mine) btn.onclick = () => book(s, g, b);
         grid.appendChild(btn);
       }
       el.appendChild(grid);
       if (b && s.state === 'open') {
-        const c = h('<button class="danger sm" style="margin-top:8px">إلغاء الحجز</button>');
+        const c = h('<button class="danger sm" style="margin-top:12px">إلغاء الحجز</button>');
         c.onclick = async () => {
           if (!confirm('هل تريد إلغاء حجزك في هذه المادة؟')) return;
           const r = await rpc('cancel_booking', { p_token: TOKEN, p_subject: s.id });
@@ -159,7 +159,7 @@ async function refresh() { await loadCatalog(); await loadMe(); }
 
 function renderAttendance() {
   const a = ME.attendance;
-  if (!a.length) { $('#attendance').innerHTML = '<div class="empty">لا يوجد حضور مسجل بعد.</div>'; return; }
+  if (!a.length) { $('#attendance').innerHTML = empty('لا يوجد حضور مسجل بعد.', 'calendar'); return; }
   const ST = { present: ['حاضر', 'ok'], pending: ['بانتظار الدكتور', 'warn'], rejected: ['مرفوض', 'bad'] };
   $('#attendance').innerHTML = '<ul class="list">' + a.map(x => `<li><div class="grow"><b>${esc(x.subject)}</b>
     <div class="muted small">${esc(fmtDate(x.date))} • ${esc(x.group)} • ${x.method === 'scan' ? 'بالتصوير ' + esc(fmtTime(x.at)) : 'سجّله الدكتور'}
@@ -171,7 +171,7 @@ function renderRepeats() {
   const st = ME.student;
   $('#repeats').innerHTML = ME.repeats.length ? '<ul class="list">' + ME.repeats.map(r =>
     `<li><div class="grow">${esc(r.subject)}</div><button class="danger sm" data-rm="${r.subject_id}">إزالة</button></li>`).join('') + '</ul>'
-    : '<div class="empty">لا توجد لديك مواد معادة.</div>';
+    : empty('لا توجد لديك مواد معادة.');
   $$('#repeats [data-rm]').forEach(b => b.onclick = async () => {
     const r = await rpc('set_repeat', { p_token: TOKEN, p_subject: Number(b.dataset.rm), p_on: false });
     r.ok ? refresh() : toast(r.msg, 'err');
@@ -232,15 +232,15 @@ async function onDecoded(text) {
   openScanResult(r);
   if (r.ok) loadMe();
 }
-function showResult(icon, html) {
-  $('#scanResult').hidden = false; $('#scanResult').innerHTML = `<div class="icon">${icon}</div>${html}`;
+function showResult(ic, html, kind = '') {
+  $('#scanResult').hidden = false; $('#scanResult').innerHTML = `<div class="icon ${kind}">${ic}</div>${html}`;
 }
 function openScanResult(r) {
   $('#scanModal').hidden = false; $('#reader').hidden = true;
-  if (r.ok && r.status === 'present') showResult('✅', `<h2 style="color:var(--ok)">${esc(r.msg)}</h2>`);
-  else if (r.ok && r.status === 'pending') showResult('⏳', `<h2 style="color:var(--warn)">${esc(r.msg)}</h2>`);
+  if (r.ok && r.status === 'present') showResult(icon('check'), `<h2 style="color:var(--ok)">${esc(r.msg)}</h2>`, 'ok');
+  else if (r.ok && r.status === 'pending') showResult(icon('hourglass'), `<h2 style="color:var(--warn)">${esc(r.msg)}</h2>`, 'warn');
   else {
-    showResult('⚠️', `<p class="msg err">${esc(r.msg || 'تعذّر التسجيل.')}</p><button id="again">إعادة التصوير</button>`);
+    showResult(icon('alert'), `<p class="msg err">${esc(r.msg || 'تعذّر التسجيل.')}</p><button id="again" class="big" style="margin-top:8px">إعادة التصوير</button>`, 'bad');
     $('#again').onclick = openScanner;
   }
 }

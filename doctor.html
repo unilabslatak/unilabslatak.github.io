@@ -3,37 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2a7f79">
+<meta name="theme-color" content="#0c7a69">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon.svg">
 <title>صفحة الدكتور</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
   .wrap { max-width: 1200px; }
   .session { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 14px; align-items: start; }
-  @media (max-width: 820px) { .session { grid-template-columns: 1fr; } }
+  @media (max-width: 820px) { .session { grid-template-columns: 1fr; } .qrbox { position: static !important; } }
   .qrbox { text-align: center; position: sticky; top: 10px; }
-  #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
-  #qr img, #qr canvas { width: min(340px, 80vw) !important; height: auto !important; }
-  .count { font: 700 2rem/1 "Reem Kufi", sans-serif; color: var(--pri); }
+  #qr { background: #fff; padding: 16px; border-radius: 18px; display: inline-block; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.08); }
+  #qr img, #qr canvas { width: min(340px, calc(100vw - 112px)) !important; height: auto !important; display: block; }
+  .count { font-weight: 700; font-size: 2.4rem; line-height: 1; color: var(--pri); }
   .tick { width: 26px; height: 26px; accent-color: var(--ok); flex: 0 0 auto; cursor: pointer; }
-  .st-present { background: color-mix(in srgb, var(--ok-soft) 60%, transparent); }
+  .st-present { background: color-mix(in srgb, var(--ok-soft) 70%, transparent); border-radius: 12px; }
   .st-pending { background: var(--info-soft); }
   .st-rejected { opacity: .6; }
   .fullqr { position: fixed; inset: 0; background: #fff; z-index: 60; display: grid; place-items: center; cursor: zoom-out; }
   .fullqr #qrFull img, .fullqr #qrFull canvas { width: min(92vh, 92vw) !important; height: auto !important; }
-  .fullqr .cap { position: fixed; top: 14px; left: 0; right: 0; text-align: center; color: #333; font: 600 1.3rem "Reem Kufi", sans-serif; }
-  .timer { height: 4px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px auto 0; max-width: 340px; }
+  .fullqr .cap { position: fixed; top: 14px; left: 0; right: 0; text-align: center; color: #333; font-weight: 700; font-size: 1.4rem; }
+  .timer { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px auto 0; max-width: 340px; }
   .timer i { display: block; height: 100%; background: var(--gold); transition: width linear; }
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <div><h1>صفحة الدكتور</h1><p id="subTitle">اختر المادة</p></div>
+    <div class="brand"><img src="icon.svg" alt=""><div><h1>صفحة الدكتور</h1><p id="subTitle">اختر المادة</p></div></div>
     <div class="who" id="who"></div>
   </div>
 </header>
@@ -89,6 +90,13 @@
         <button class="danger" id="closeBtn" style="margin-top:12px">إنهاء الجلسة</button>
       </div>
       <div>
+        <div class="card" id="mergeCard" hidden>
+          <h2>دمج فئة في هذه القاعة</h2>
+          <p class="muted small" style="margin-top:-6px">عند غياب أحد المعيدين: أضف فئته إلى هذه الجلسة، فيصوّر طلابها الباركود نفسه ويُسجَّل حضورهم في فئتهم.</p>
+          <ul class="list" id="merged"></ul>
+          <div class="row" id="mergeRow" style="margin-top:8px"><select id="mergeSel"></select><button id="mergeBtn">دمج</button></div>
+          <div id="mergedInto" class="msg info" hidden></div>
+        </div>
         <div class="card" id="pendingCard" hidden><h2>طلاب من فئات أخرى بانتظار قرارك</h2><ul class="list" id="pending"></ul></div>
         <div class="card">
           <h2>طلاب الجلسة</h2>
