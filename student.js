@@ -92,6 +92,21 @@ async function loadCatalog() {
   }
 }
 
+// العدادات بس (صغيرة جداً)، والكتالوج كامل بيرجع ينجاب إذا انضافت مادة أو فئة
+let COUNTS_VER = null;
+async function refreshCounts() {
+  const r = await rpc('group_counts', { p_ver: COUNTS_VER });
+  if (!r.ver || r.same) return;
+  COUNTS_VER = r.ver;
+  for (const [sid, state, groups] of r.s) {
+    const s = CAT.subjects.find(x => x.id === sid);
+    if (!s || groups.some(([gid]) => !s.groups.find(g => g.id === gid))) { await loadCatalog(); break; }
+    s.state = state;
+    for (const [gid, lim, taken] of groups) { const g = s.groups.find(x => x.id === gid); g.limit = lim; g.taken = taken; }
+  }
+  renderSubjects();
+}
+
 function mySubjects() {
   if (!CAT || !ME) return [];
   const st = ME.student;
@@ -270,6 +285,6 @@ function openScanResult(r) {
   pollTimer = setInterval(async () => {
     if (document.hidden || !ME || $('#tab-subjects').hidden) return;
     if (!mySubjects().some(s => s.state === 'open')) return;
-    await loadCatalog(); renderSubjects();
+    await refreshCounts();
   }, 5000);
 })();

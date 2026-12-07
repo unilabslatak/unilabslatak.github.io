@@ -103,11 +103,11 @@ async function openSession(id, groupId) {
   $('#fullCap').textContent = `${DATA.subject.name} • ${gname}`;
   showView('session');
   await poll();
-  pollTimer = setInterval(() => { if (!document.hidden) poll(); }, 3000);
+  pollTimer = setInterval(() => { if (!document.hidden) poll(true); }, 3000);
 }
 
 function stopSession() {
-  MERGED_KEY = '';
+  MERGED_KEY = ''; STATE_VER = '';
   clearInterval(pollTimer); clearTimeout(qrTimer); qrTimer = null; SESSION = null; lastPayload = '';
 }
 
@@ -143,10 +143,14 @@ $('#closeBtn').onclick = async () => {
 };
 $('#backBtn').onclick = async () => { stopSession(); await openSubject(SUBJ); };
 
-async function poll() {
+// quiet = التحديث الدوري: بيبعت بصمة آخر نسخة، والسيرفر بيرجع {same} إذا ما تغير شي
+let STATE_VER = '';
+async function poll(quiet = false) {
   if (!SESSION) return;
-  const r = await rpc('session_state', { p_token: TOKEN, p_session: SESSION.id });
-  if (!r.ok) return toast(r.msg, 'err');
+  const r = await rpc('session_state', { p_token: TOKEN, p_session: SESSION.id, p_ver: quiet && STATE_VER ? STATE_VER : null });
+  if (!r.ok) return quiet ? undefined : toast(r.msg, 'err');
+  if (r.same) return;
+  STATE_VER = r.ver || '';
   $('#sessSub').textContent = fmtDate(r.session.date) + (r.session.open ? ' • مفتوحة حتى ' + fmtTime(r.session.ends_at) : ' • مغلقة');
   if (r.session.open && !qrTimer) refreshQR();
   if (!r.session.open) { clearTimeout(qrTimer); qrTimer = null; $('#qrWrap').hidden = true; $('#closedMsg').hidden = false; $('#closeBtn').hidden = true; }
